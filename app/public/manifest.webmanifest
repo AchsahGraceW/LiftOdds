@@ -1,0 +1,10 @@
+{
+  "name": "Lift Odds",
+  "short_name": "Lift Odds",
+  "description": "A New York subway lift is out. Wait, or go another way?",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#111111",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

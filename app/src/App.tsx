@@ -120,6 +120,19 @@ export default function App() {
   )
 }
 
+/** The lift map plus any lift the live feed lists that the map does not know yet. Such a lift is
+ *  shown with the MTA's own text and marked unverified, never dropped. */
+function allLifts(stations: StationsFile, live: LiveFile | null): LiftRow[] {
+  const known = new Set(stations.lifts.map((l) => l.id))
+  const extra: LiftRow[] = []
+  for (const o of [...(live?.out_now ?? []), ...(live?.planned ?? [])]) {
+    if (known.has(o.lift)) continue
+    known.add(o.lift)
+    extra.push({ id: o.lift, c: `new:${o.station}`, s: o.station, l: o.lines.split('/').filter(Boolean), a: null, b: null, t: `${o.serving} (not yet in our lift map, unverified)`, u: 1 })
+  }
+  return extra.length ? [...stations.lifts, ...extra] : stations.lifts
+}
+
 // ---------- Home: "My lift is out" ----------
 
 function Home(props: {
@@ -141,12 +154,12 @@ function Home(props: {
   const outNow = useMemo(() => new Map((live?.out_now ?? []).map((o) => [o.lift, o])), [live])
   const byStation = useMemo(() => {
     const m = new Map<string, LiftRow[]>()
-    for (const l of stations.lifts) {
+    for (const l of allLifts(stations, live)) {
       const key = `${l.s}|${l.c}`
       m.set(key, [...(m.get(key) ?? []), l])
     }
     return m
-  }, [stations])
+  }, [stations, live])
 
   const query = q.trim().toLowerCase()
   const groups = [...byStation.entries()]
@@ -248,7 +261,7 @@ function LiftScreen(props: {
   liveError: boolean
 }) {
   const { liftId, stations, live, odds, now } = props
-  const lift = stations.lifts.find((l) => l.id === liftId)
+  const lift = allLifts(stations, live).find((l) => l.id === liftId)
   const [position, setPosition] = useState<string | null>(null)
   const [reroute, setReroute] = useState<number | null>(null)
   const [noRoute, setNoRoute] = useState(false)

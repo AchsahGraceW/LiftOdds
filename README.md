@@ -21,8 +21,8 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). Applying the migration needs Docker (`aws amplifygen3 local run`) or a deploy |
 | 7 | Screens | Done: home ("My lift is out"), answer screen, replay of a real outage, about. 7 browser journeys pass in Edge (verdict, close call, stale data, missing odds, empty feed, replay label, keyboard only). Screen reader and slow-3G checks on a real phone still to do |
 | 8 | Public scorecard | Done: forecasts written once to S3 before the result, Brier scores against "trust the sign" and "overall average", calibration table, last 20 forecasts with misses, exclusions. Shows "no forecasts checked yet" until real data exists |
-| 9 | Real users | Not started |
-| 10 | Testing and hardening | Not started |
+| 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
+| 10 | Testing and hardening | Done locally: 54 Python tests, 39 unit tests, 18 browser tests (every "break it" row, offline, axe with no serious issues, 200% zoom, first load under 200 KB), time zones, secret scan clean, uptime workflow, runbook. The 48-hour hands-off run starts after deploy |
 | 11 | Submission | Not started |
 
 ## Layout

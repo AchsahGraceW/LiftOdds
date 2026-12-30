@@ -10,6 +10,8 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     ...devices['Pixel 7'],
     channel: process.env.CI ? undefined : 'msedge',
+    // Route mocks must reach every request; the offline test turns the worker back on itself.
+    serviceWorkers: 'block',
   },
   webServer: {
     command: 'npx vite preview --port 4173 --strictPort',

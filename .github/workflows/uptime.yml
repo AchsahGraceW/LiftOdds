@@ -1,0 +1,29 @@
+name: uptime
+
+# Checks the static home page and the public data files only. It never touches the database,
+# so it cannot keep the Amplify backend awake or spend its monthly allowance.
+# Set repository variables SITE_URL (the Amplify production URL) and DATA_URL (the CloudFront
+# URL from the SAM stack output PublicDataUrl). Until they are set, the job skips itself.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: ${{ vars.SITE_URL != '' }}
+    steps:
+      - name: Home page loads
+        run: curl -fsS --max-time 20 "${{ vars.SITE_URL }}" | grep -q "Lift Odds"
+      - name: Live data is fresh (under 10 minutes old)
+        if: ${{ vars.DATA_URL != '' }}
+        run: |
+          checked=$(curl -fsS --max-time 20 "${{ vars.DATA_URL }}/live.json" | python3 -c "import json,sys; print(json.load(sys.stdin)['checked_at'])")
+          age=$(( $(date -u +%s) - $(date -u -d "$checked" +%s) ))
+          echo "live.json checked_at=$checked age=${age}s"
+          test "$age" -lt 600
