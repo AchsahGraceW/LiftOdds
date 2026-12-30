@@ -12,9 +12,9 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 
 | Phase | What | State |
 |---|---|---|
-| 0 | Repo, app scaffold, Amplify setup and proof | In progress: needs AWS account steps |
+| 0 | Repo, app scaffold, Amplify setup and proof | Skill installed and proof saved; Amplify deploy needs AWS sign-in |
 | 1 | Recorder (MTA feed every minute to S3) | Code and tests done, not yet deployed |
-| 2 | Lift and station map | Not started |
+| 2 | Lift and station map | Done: 398 lifts, 366 by rule, 32 hand-drafted, 20-row check passed |
 | 3 | Outage history and odds | Not started |
 | 4 | Step-free route engine | Not started |
 | 5 | Wait-or-go decision | Not started |
@@ -55,6 +55,14 @@ App:
 cd app
 npm install
 npm run build
+```
+
+## Rebuild the data
+
+```bash
+python scripts/download_data.py      # fetches every source into data/raw/<date>/, updates data/manifest.json
+python scripts/build_liftmap.py      # writes data/lifts.json and app/public/data/stations.json
+python scripts/sample_check.py 20    # 20 random lifts beside their MTA text, for a hand check
 ```
 
 ## Data sources

@@ -1,23 +1,43 @@
 # Data sources
 
-Every file here records where the data came from, when it was fetched and the terms that apply.
+Every dataset is fetched by `scripts/download_data.py` into `data/raw/<date>/` (not committed). `data/manifest.json` records each file's URL, fetch time, size and SHA-256, so anyone can check they got the same bytes.
 
-| Source | URL | Access | Terms | Used for |
+| Name | Source | Access | Terms | Used for |
 |---|---|---|---|---|
-| MTA elevator and escalator outage feed (current and upcoming) | https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json | Open JSON, no key (checked 30 Dec 2026) | [MTA data feed terms](https://new.mta.info/developers/terms-and-conditions): do not imply MTA licensing; you may say the data was obtained from an MTA server and stored on your own | Recorder, live outages, promises |
+| outages_now | [MTA lift and escalator outages](https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json) | Open JSON, no key | [MTA data feed terms](https://new.mta.info/developers/terms-and-conditions) | Recorder, live outages, promises |
+| equipment | [MTA lift and escalator equipment](https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json) | Open JSON, no key | MTA data feed terms | Lift station, levels, GTFS stop, alternative route |
+| gtfs | [MTA subway GTFS (static)](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip) | Open zip | MTA data feed terms | Train times (Phase 4) |
+| inventory | [NY Open Data 94fv-bak7](https://data.ny.gov/d/94fv-bak7) MTA Subway Elevator and Escalator Asset Inventory | Socrata API, no key | data.ny.gov terms | Service status, cross-check |
+| availability | [NY Open Data rc78-7x78](https://data.ny.gov/d/rc78-7x78) Elevator and Escalator Availability, beginning 2015 | Socrata API, no key | data.ny.gov terms | 12-month breakdowns and entrapments per lift |
+| stations | [NY Open Data 39hk-dx4f](https://data.ny.gov/d/39hk-dx4f) MTA Subway Stations | Socrata API, no key | data.ny.gov terms | ADA by direction, GTFS stop IDs |
+| complexes | [NY Open Data 5f5g-n3cz](https://data.ny.gov/d/5f5g-n3cz) MTA Subway Stations and Complexes | Socrata API, no key | data.ny.gov terms | Complex names |
 
-## Feed facts observed on 30 Dec 2026
+We are not affiliated with the MTA. Data was obtained from MTA servers and is stored on our own. We do not use MTA logos, maps or route symbols. Raw recorder snapshots stay in a private S3 bucket and are not republished.
 
-From `scripts/sample_feed.py` against the live feed:
+## Facts checked on 30 Dec 2026
 
-- 128 rows: 120 elevators (`EL`), 8 escalators (`ES`).
-- `ADA` was `Y` on all 120 elevators and `N` on all 8 escalators.
+### Outage feed (`scripts/sample_feed.py`)
+
+- 128 rows: 120 elevators (`EL`), 8 escalators (`ES`). `ADA` was `Y` on all elevators and `N` on all escalators.
 - `isupcomingoutage`: 20 `N` (out now), 108 `Y` (planned).
-- `reason` values: Maintenance 96, Repair 13, Planned Work 12, Under Investigation 4, Inspection 2, Capital Replacement 1.
-- `ismaintenanceoutage` was `N` on all 96 rows with reason Maintenance, so we use `reason`, not this flag.
-- 18 elevators appeared twice (one current or planned outage plus another planned one).
-- No row had an empty return time.
-- The `Content-Type` header is the literal text `${header.s3FileType}`, so the body is always decoded as UTF-8 JSON.
+- `reason`: Maintenance 96, Repair 13, Planned Work 12, Under Investigation 4, Inspection 2, Capital Replacement 1.
+- `ismaintenanceoutage` was `N` on all 96 Maintenance rows, so we use `reason`.
+- 18 lifts appeared twice. No row had an empty return time.
+- `Content-Type` is the literal text `${header.s3FileType}`; the body is always decoded as UTF-8 JSON.
 - Times have no zone. We read them as America/New_York.
 
-Raw snapshots are kept in a private S3 bucket and are not republished.
+### Equipment and joins (`scripts/profile_equipment.py`, `scripts/inspect_keys.py`)
+
+- 707 rows; 398 are active step-free lifts (`EL`, `ADA=Y`, `isactive=Y`). 49 of those end in `X` (not run by NYCT).
+- **`redundant` is 1 on 114 rows**, not always 0 as the build plan assumed. It is still unverified, so the app does not rely on it.
+- 138 lifts list more than one GTFS stop (split by `/`).
+- All 398 lifts are in the inventory, all their station complexes are in the stations dataset, and all their GTFS stop IDs match. Joins use equipment ID and complex ID, never station name.
+- No mojibake was found in this copy; `clean_text` still repairs `â€“` and similar if it appears.
+- Monthly history runs from 2015-01 to 2026-11. 390 of the 398 lifts have rows in the last 12 months.
+- EL393 (Flushing Av): 112 unscheduled breakdowns and 70 entrapments in 12 months at 92.1% availability.
+- The 43 `X` lifts with history show 0 unscheduled outages in total. We treat that as missing data, not perfection.
+
+### Lift levels (`scripts/build_liftmap.py`)
+
+- Text rules read 366 of 398 lifts. The other 32 (multi-landing lifts, platform-to-platform transfers, Oculus and Fulton Center) are hand-drafted in `data/lift_review.json` and marked `verified: false`.
+- A 20-row random hand check is in `data/sample_check.md`: 19 of 20 on the first pass, 20 of 20 after one rule fix.

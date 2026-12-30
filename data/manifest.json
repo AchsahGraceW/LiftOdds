@@ -1,0 +1,71 @@
+{
+  "equipment": {
+    "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json",
+    "about": "MTA elevator and escalator equipment feed: station, serving text, GTFS stop, next ADA stations, alternative route",
+    "fetched_at": "2026-12-30T19:14:15.561957Z",
+    "file": "data/raw/2026-12-30/nyct_ene_equipments.json",
+    "bytes": 643543,
+    "sha256": "51f550146236b0b98682f3de024001701dabfc3cfe67f615fb3761616c90259e",
+    "http": 200,
+    "rows": 707
+  },
+  "outages_now": {
+    "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json",
+    "about": "MTA current and upcoming outages (one snapshot; the recorder keeps the history)",
+    "fetched_at": "2026-12-30T19:14:15.561957Z",
+    "file": "data/raw/2026-12-30/nyct_ene.json",
+    "bytes": 53759,
+    "sha256": "7635a993f8984fd1648a8ad8778b3e41cd0b8efd52ab15f86c4078d2a5a2f972",
+    "http": 200,
+    "rows": 130
+  },
+  "inventory": {
+    "url": "https://data.ny.gov/resource/94fv-bak7.json?$limit=500000",
+    "about": "NY Open Data 94fv-bak7: MTA Subway Elevator and Escalator Asset Inventory",
+    "fetched_at": "2026-12-30T19:14:15.561957Z",
+    "file": "data/raw/2026-12-30/inventory_94fv-bak7.json",
+    "bytes": 1073208,
+    "sha256": "05cff306ba846a983370943343f3da3bd8997e9296a54700a789ee9b82db3038",
+    "http": 200,
+    "rows": 759
+  },
+  "availability": {
+    "url": "https://data.ny.gov/resource/rc78-7x78.json?$limit=500000",
+    "about": "NY Open Data rc78-7x78: monthly availability and outages per lift since 2015",
+    "fetched_at": "2026-12-30T19:14:15.561957Z",
+    "file": "data/raw/2026-12-30/availability_rc78-7x78.json",
+    "bytes": 63390444,
+    "sha256": "36aa18f4858bdc4b16c4866f3245dff2c83f0732c850a6cb05b15225ca817387",
+    "http": 200,
+    "rows": 85171
+  },
+  "stations": {
+    "url": "https://data.ny.gov/resource/39hk-dx4f.json?$limit=500000",
+    "about": "NY Open Data 39hk-dx4f: MTA Subway Stations, with ADA by direction",
+    "fetched_at": "2026-12-30T19:14:15.561957Z",
+    "file": "data/raw/2026-12-30/stations_39hk-dx4f.json",
+    "bytes": 285417,
+    "sha256": "40f829816b08434dfd23ddd6e2b75a98ad7bd9bc2c00861c9a257726435cb0cb",
+    "http": 200,
+    "rows": 496
+  },
+  "complexes": {
+    "url": "https://data.ny.gov/resource/5f5g-n3cz.json?$limit=500000",
+    "about": "NY Open Data 5f5g-n3cz: MTA Subway Stations and Complexes",
+    "fetched_at": "2026-12-30T19:14:15.561957Z",
+    "file": "data/raw/2026-12-30/complexes_5f5g-n3cz.json",
+    "bytes": 169770,
+    "sha256": "a8bf65e5734003c60b9ee750a9acdaf0bf0343bbfb300ae064098e7df76ec40c",
+    "http": 200,
+    "rows": 445
+  },
+  "gtfs": {
+    "url": "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+    "about": "MTA regular subway GTFS timetable (static), for train times in Phase 4",
+    "fetched_at": "2026-12-30T19:14:15.561957Z",
+    "file": "data/raw/2026-12-30/gtfs_subway.zip",
+    "bytes": 5606305,
+    "sha256": "acb122715bd90aeacf61f4559722ccf0b7de9c63317200a6dd7480246488f1e6",
+    "http": 200
+  }
+}
