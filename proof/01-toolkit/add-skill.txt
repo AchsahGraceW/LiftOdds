@@ -1,0 +1,2 @@
+  Installed aws-amplify (v3) to Codex — C:\Users\Dell/.agents/skills/.
+  Installed aws-amplify (v3) to Kiro — C:\Users\Dell/.kiro/skills.

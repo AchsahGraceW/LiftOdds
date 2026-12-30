@@ -1,0 +1,15 @@
+{
+    "skills": [
+        {
+            "agent": "Universal (Codex, Devin, Gemini CLI, OpenCode, Windsurf)",
+            "name": "aws-amplify",
+            "path": "C:\\Users\\Dell/.agents\\skills\\aws-amplify\\SKILL.md"
+        },
+        {
+            "agent": "Kiro",
+            "name": "aws-amplify",
+            "path": "C:\\Users\\Dell/.kiro/skills\\aws-amplify\\SKILL.md"
+        }
+    ]
+}
+
