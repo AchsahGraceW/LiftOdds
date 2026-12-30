@@ -1,0 +1,4 @@
+# Local development and tests only. The Lambda runtime already has boto3 and system time zones.
+tzdata>=2024.1
+boto3>=1.34
+lifelines>=0.29
