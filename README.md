@@ -19,7 +19,7 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 4 | Step-free route engine | Level B engine and tests done; 383 of 398 lifts matched to a platform side. Level A (rider picks extra minutes) ships with the screens. The 20-route MTA planner check is in `data/route_check.md` and needs filling in by hand |
 | 5 | Wait-or-go decision | Done: `decide()`, safety rules and hand-written wording, all in the browser; the plan's three worked examples and every required property have tests |
 | 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). Applying the migration needs Docker (`aws amplifygen3 local run`) or a deploy |
-| 7 | Screens | Not started |
+| 7 | Screens | Done: home ("My lift is out"), answer screen, replay of a real outage, about. 7 browser journeys pass in Edge (verdict, close call, stale data, missing odds, empty feed, replay label, keyboard only). Screen reader and slow-3G checks on a real phone still to do |
 | 8 | Public scorecard | Not started |
 | 9 | Real users | Not started |
 | 10 | Testing and hardening | Not started |

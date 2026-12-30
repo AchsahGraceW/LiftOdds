@@ -26,3 +26,9 @@ infra/build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Playwright output
+app/test-results/
+app/playwright-report/
+app/e2e/screenshots/
+
