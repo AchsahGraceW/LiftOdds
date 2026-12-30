@@ -23,7 +23,7 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 8 | Public scorecard | Done: forecasts written once to S3 before the result, Brier scores against "trust the sign" and "overall average", calibration table, last 20 forecasts with misses, exclusions. Shows "no forecasts checked yet" until real data exists |
 | 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
 | 10 | Testing and hardening | Done locally: 54 Python tests, 39 unit tests, 18 browser tests (every "break it" row, offline, axe with no serious issues, 200% zoom, first load under 200 KB), time zones, secret scan clean, uptime workflow, runbook. The 48-hour hands-off run starts after deploy |
-| 11 | Submission | Not started |
+| 11 | Submission | Article draft, video script and checklist ready in `docs/submission/`. Numbers marked `[[FILL]]` come from the real recording |
 
 ## Layout
 
