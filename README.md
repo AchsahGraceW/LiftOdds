@@ -16,7 +16,7 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 1 | Recorder (MTA feed every minute to S3) | Code and tests done, not yet deployed |
 | 2 | Lift and station map | Done: 398 lifts, 366 by rule, 32 hand-drafted, 20-row check passed |
 | 3 | Outage history and odds | Code and tests done (stitch, promise errors, Kaplan-Meier checked against lifelines, shrinkage, 95% ranges). Real odds need recorded outages; the story checkpoint runs at about 50 finished outages |
-| 4 | Step-free route engine | Not started |
+| 4 | Step-free route engine | Level B engine and tests done; 383 of 398 lifts matched to a platform side. Level A (rider picks extra minutes) ships with the screens. The 20-route MTA planner check is in `data/route_check.md` and needs filling in by hand |
 | 5 | Wait-or-go decision | Not started |
 | 6 | Database and API | Not started |
 | 7 | Screens | Not started |
