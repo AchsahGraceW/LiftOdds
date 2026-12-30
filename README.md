@@ -18,7 +18,7 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 3 | Outage history and odds | Code and tests done (stitch, promise errors, Kaplan-Meier checked against lifelines, shrinkage, 95% ranges). Real odds need recorded outages; the story checkpoint runs at about 50 finished outages |
 | 4 | Step-free route engine | Level B engine and tests done; 383 of 398 lifts matched to a platform side. Level A (rider picks extra minutes) ships with the screens. The 20-route MTA planner check is in `data/route_check.md` and needs filling in by hand |
 | 5 | Wait-or-go decision | Done: `decide()`, safety rules and hand-written wording, all in the browser; the plan's three worked examples and every required property have tests |
-| 6 | Database and API | Not started |
+| 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). Applying the migration needs Docker (`aws amplifygen3 local run`) or a deploy |
 | 7 | Screens | Not started |
 | 8 | Public scorecard | Not started |
 | 9 | Real users | Not started |

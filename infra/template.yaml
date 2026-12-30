@@ -6,6 +6,17 @@ Parameters:
   AlarmEmail:
     Type: String
     Description: Email address that receives recorder alarms. Confirm the SNS email after deploy.
+  BackendUrl:
+    Type: String
+    Default: ''
+    Description: AMPLIFY_BACKEND_URL of the production branch (aws amplifygen3 backend info -e production). Empty = no database writes.
+  BackendBranchArn:
+    Type: String
+    Default: ''
+    Description: Backend branch ARN (aws amplifygen3 backend info -e production, BranchArn), for amplifygen3:Connect.
+
+Conditions:
+  HasBackend: !Not [!Equals [!Ref BackendBranchArn, '']]
 
 Resources:
   # Private store for raw snapshots, heartbeats and published files.
@@ -140,6 +151,85 @@ Resources:
             ScheduleExpression: rate(1 minute)
             RetryPolicy:
               MaximumRetryAttempts: 0
+
+  SettleLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-settle'
+      RetentionInDays: 14
+
+  # Every 3 hours: stitch outages, rebuild odds, score forecasts, publish odds/history/scorecard.
+  # Wakes the Amplify database about 8 times a day, which keeps it from pausing after 7 idle days
+  # without spending the 100 BCU-hour monthly allowance.
+  SettleFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: SettleLogs
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-settle'
+      CodeUri: ../jobs/
+      Handler: settle.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 300
+      Environment:
+        Variables:
+          BUCKET: !Ref DataBucket
+          AMPLIFY_BACKEND_URL: !Ref BackendUrl
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt DataBucket.Arn
+              Condition:
+                StringLike:
+                  s3:prefix: ['raw/*', 'beats/*', 'forecasts/*']
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource:
+                - !Sub '${DataBucket.Arn}/raw/*'
+                - !Sub '${DataBucket.Arn}/beats/*'
+                - !Sub '${DataBucket.Arn}/forecasts/*'
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource:
+                - !Sub '${DataBucket.Arn}/forecasts/*'
+                - !Sub '${DataBucket.Arn}/public/odds.json'
+                - !Sub '${DataBucket.Arn}/public/history.json'
+                - !Sub '${DataBucket.Arn}/public/scorecard.json'
+            # Writes to Amplify Postgres as service_role (SigV4). Only when a backend branch is set.
+            - !If
+              - HasBackend
+              - Effect: Allow
+                Action: amplifygen3:Connect
+                Resource: !Ref BackendBranchArn
+              - !Ref AWS::NoValue
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Events:
+        Every3Hours:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(3 hours)
+            RetryPolicy:
+              MaximumRetryAttempts: 1
+
+  SettleErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Lift Odds settle job failed.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref SettleFunction
+      Statistic: Sum
+      Period: 10800
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
 
   AlarmTopic:
     Type: AWS::SNS::Topic
