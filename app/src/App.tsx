@@ -7,6 +7,7 @@ import {
 import { STALE_AFTER_MIN } from './lib/decide'
 import { ago, duration, nyClock, nyDateTime } from './lib/time'
 import { buildVerdict } from './lib/verdict'
+import { LiftHistory, Scorecard } from './Scorecard'
 
 const REFRESH_MS = 60_000
 const REROUTE_CHOICES = [10, 20, 30, 45, 60]
@@ -16,13 +17,14 @@ const POSITIONS = [
   { id: 'platform', label: 'Platform' },
 ]
 
-type View = { name: 'home' } | { name: 'lift'; liftId: string; replay: boolean } | { name: 'about' }
+type View = { name: 'home' } | { name: 'lift'; liftId: string; replay: boolean } | { name: 'about' } | { name: 'scorecard' }
 
 function readHash(): View {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''))
   const [kind, id, flag] = h.split('/')
   if (kind === 'lift' && id) return { name: 'lift', liftId: id, replay: flag === 'replay' }
   if (kind === 'about') return { name: 'about' }
+  if (kind === 'scorecard') return { name: 'scorecard' }
   return { name: 'home' }
 }
 
@@ -71,7 +73,7 @@ export default function App() {
   }, [refresh])
 
   const go = (v: View) => {
-    location.hash = v.name === 'lift' ? `/lift/${v.liftId}${v.replay ? '/replay' : ''}` : v.name === 'about' ? '/about' : '/'
+    location.hash = v.name === 'lift' ? `/lift/${v.liftId}${v.replay ? '/replay' : ''}` : v.name === 'home' ? '/' : `/${v.name}`
   }
 
   return (
@@ -80,15 +82,18 @@ export default function App() {
         <a href="#/" className="brand" onClick={() => go({ name: 'home' })}>
           Lift Odds
         </a>
-        <a href="#/about" className="toplink">
-          How it works
-        </a>
+        <nav className="toplinks">
+          <a href="#/scorecard">Scorecard</a>
+          <a href="#/about">How it works</a>
+        </nav>
       </header>
       <main id="main" className="page">
         {!stations ? (
           <p role="status">Loading lifts…</p>
         ) : view.name === 'about' ? (
           <About odds={odds} />
+        ) : view.name === 'scorecard' ? (
+          <Scorecard />
         ) : view.name === 'lift' ? (
           <LiftScreen
             liftId={view.liftId}
@@ -359,6 +364,8 @@ function LiftScreen(props: {
           <p className="small">From the MTA's monthly lift history. A high percentage can hide many short breakdowns.</p>
         </section>
       )}
+
+      {!props.replay && <LiftHistory liftId={lift.id} />}
 
       <ShareLink liftId={lift.id} replay={props.replay} />
     </>

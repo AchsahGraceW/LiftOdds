@@ -112,6 +112,37 @@ export const loadLive = () => getJson<LiveFile>('live.json', { remote: true, cac
 export const loadStatus = () => getJson<StatusFile>('status.json', { remote: true })
 export const loadOdds = () => getJson<OddsFile>('odds.json', { remote: true, cacheKey: 'odds' })
 
+export interface ScorecardFile {
+  model_version: string
+  built_at: string
+  n: number
+  methods: Partial<Record<'sign' | 'overall' | 'liftodds', { n: number; brier: number }>>
+  calibration: { bin: string; n: number; said: number; happened: number }[]
+  beats_baselines: boolean
+  recording?: { hours?: number; good: number; failed: number; failed_kinds?: Record<string, number> }
+  excluded?: { planned_work: number; end_uncertain: number }
+  last20: { id: string; made_at: string; horizon: string; said: number | null; sign: number | null; happened: boolean }[]
+}
+
+export interface HistoryRecord {
+  id: string
+  lift: string
+  reason: string
+  start: string
+  returned_at: string | null
+  minutes: number
+  ended: boolean
+  end_certain: boolean
+  seen_from_start: boolean
+  promises: [string, string | null][]
+  first_error_min?: number
+  last_error_min?: number
+  changes?: number
+}
+
+export const loadScorecard = () => getJson<ScorecardFile>('scorecard.json', { remote: true, cacheKey: 'scorecard' })
+export const loadHistory = () => getJson<{ built_at: string; outages: HistoryRecord[] }>('history.json', { remote: true, cacheKey: 'history' })
+
 // ---------- Plain-language labels ----------
 
 export function levelLabel(level: string | null): string {

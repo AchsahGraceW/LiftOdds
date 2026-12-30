@@ -86,3 +86,27 @@ test('works by keyboard alone', async ({ page }) => {
   await page.keyboard.press('Space')
   await expect(page.locator('#verdict-head')).toContainText('WAIT')
 })
+
+test('scorecard with no checked forecasts says so instead of inventing numbers', async ({ page }) => {
+  await page.route('**/data/scorecard.json', (r) => r.fulfill({ status: 404, body: '' }))
+  await page.goto('/#/scorecard')
+  await expect(page.getByText('No forecasts have been checked yet.')).toBeVisible()
+})
+
+test('scorecard shows misses and the honest comparison', async ({ page }) => {
+  await page.route('**/data/scorecard.json', (r) =>
+    r.fulfill({
+      json: {
+        model_version: 'km-v1', built_at: new Date().toISOString(), n: 50,
+        methods: { liftodds: { n: 50, brier: 0.21 }, sign: { n: 50, brier: 0.18 }, overall: { n: 50, brier: 0.24 } },
+        calibration: [{ bin: '70-80%', n: 20, said: 0.72, happened: 0.66 }],
+        beats_baselines: false, recording: { hours: 120, good: 7190, failed: 10 }, excluded: { planned_work: 4, end_uncertain: 1 },
+        last20: [{ id: 'EL143@20270105T1830Z|1h|km-v1', made_at: new Date().toISOString(), horizon: '1h', said: 0.7, sign: 1, happened: false }],
+      },
+    }),
+  )
+  await page.goto('/#/scorecard')
+  await expect(page.getByText(/When we said about 72%, it happened 66% of the time \(20 forecasts\)/)).toBeVisible()
+  await expect(page.getByText(/does not beat both simpler methods yet/)).toBeVisible()
+  await expect(page.getByText(/It was not\./)).toBeVisible()
+})
