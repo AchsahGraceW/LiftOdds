@@ -20,7 +20,7 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 5 | Wait-or-go decision | Done: `decide()`, safety rules and hand-written wording, all in the browser; the plan's three worked examples and every required property have tests |
 | 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). Applying the migration needs Docker (`aws amplifygen3 local run`) or a deploy |
 | 7 | Screens | Done: home ("My lift is out"), answer screen, replay of a real outage, about. 7 browser journeys pass in Edge (verdict, close call, stale data, missing odds, empty feed, replay label, keyboard only). Screen reader and slow-3G checks on a real phone still to do |
-| 8 | Public scorecard | Not started |
+| 8 | Public scorecard | Done: forecasts written once to S3 before the result, Brier scores against "trust the sign" and "overall average", calibration table, last 20 forecasts with misses, exclusions. Shows "no forecasts checked yet" until real data exists |
 | 9 | Real users | Not started |
 | 10 | Testing and hardening | Not started |
 | 11 | Submission | Not started |
