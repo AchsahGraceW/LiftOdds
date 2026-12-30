@@ -1,0 +1,196 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Lift Odds recorder. Saves the MTA lift outage feed every minute and publishes live.json.
+
+Parameters:
+  AlarmEmail:
+    Type: String
+    Description: Email address that receives recorder alarms. Confirm the SNS email after deploy.
+
+Resources:
+  # Private store for raw snapshots, heartbeats and published files.
+  DataBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          # public/ files are overwritten every minute; keep only a day of old versions.
+          - Id: expire-old-public-versions
+            Status: Enabled
+            Prefix: public/
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
+
+  # CloudFront reads only the public/ prefix. raw/ and beats/ stay private.
+  PublicOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-public-oac'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  PublicDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Lift Odds public data files
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: public-files
+            DomainName: !GetAtt DataBucket.RegionalDomainName
+            OriginPath: /public
+            OriginAccessControlId: !GetAtt PublicOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: public-files
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # Managed CachingOptimized: honours the origin Cache-Control (max-age=30 on live.json).
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          # Managed SimpleCORS: Access-Control-Allow-Origin: * for public read-only data.
+          ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-c4c02393f86c
+
+  DataBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DataBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: CloudFrontReadsPublicPrefixOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${DataBucket.Arn}/public/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${PublicDistribution}'
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt DataBucket.Arn
+              - !Sub '${DataBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  RecorderLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-recorder'
+      RetentionInDays: 14
+
+  RecorderFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: RecorderLogs
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-recorder'
+      CodeUri: ../jobs/
+      Handler: recorder.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 128
+      Timeout: 30
+      Environment:
+        Variables:
+          BUCKET: !Ref DataBucket
+      # Least privilege: write-only to the three prefixes the recorder owns.
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource:
+                - !Sub '${DataBucket.Arn}/raw/*'
+                - !Sub '${DataBucket.Arn}/beats/*'
+                - !Sub '${DataBucket.Arn}/public/live.json'
+                - !Sub '${DataBucket.Arn}/public/status.json'
+      # A failed check is recorded as a beat; retrying would only create duplicate checks.
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Events:
+        EveryMinute:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(1 minute)
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlarmEmail
+
+  # 5 failed checks in 10 minutes.
+  RecorderErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Lift Odds recorder failed 5 or more checks in 10 minutes.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref RecorderFunction
+      Statistic: Sum
+      Period: 600
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+  # No runs at all in 10 minutes (schedule disabled, throttled or deleted).
+  RecorderSilentAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Lift Odds recorder did not run at all in 10 minutes.
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref RecorderFunction
+      Statistic: Sum
+      Period: 600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
+
+Outputs:
+  DataBucketName:
+    Value: !Ref DataBucket
+  PublicDataUrl:
+    Description: Base URL for public files, e.g. <url>/live.json
+    Value: !Sub 'https://${PublicDistribution.DomainName}'
+  RecorderFunctionName:
+    Value: !Ref RecorderFunction

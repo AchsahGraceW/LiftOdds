@@ -95,7 +95,8 @@ def run(s3, bucket, now=None, fetcher=fetch):
 def handler(event, context):
     import boto3  # available in the Lambda runtime
 
-    beat = run(boto3.client("s3"), os.environ["BUCKET"])
+    url = os.environ.get("FEED_URL", FEED_URL)  # override only to test the alarm
+    beat = run(boto3.client("s3"), os.environ["BUCKET"], fetcher=lambda: fetch(url))
     if not beat["ok"]:
         raise RuntimeError(beat.get("error", "check failed"))  # makes the Errors alarm fire
     return beat

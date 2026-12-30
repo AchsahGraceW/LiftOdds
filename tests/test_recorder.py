@@ -71,7 +71,7 @@ class RecorderTests(unittest.TestCase):
 
     def test_handler_raises_on_failure_so_alarm_fires(self):
         orig = recorder.run
-        recorder.run = lambda s3, bucket: {"ok": False, "error": "EMPTY"}
+        recorder.run = lambda s3, bucket, fetcher=None: {"ok": False, "error": "EMPTY"}
         try:
             import types
             sys.modules["boto3"] = types.SimpleNamespace(client=lambda name: None)

@@ -1,0 +1,3 @@
+# Packaged into the Lambda by `sam build`. boto3 is already in the runtime.
+# tzdata is bundled because the python3.12 Lambda image may not ship system time zones.
+tzdata>=2024.1
