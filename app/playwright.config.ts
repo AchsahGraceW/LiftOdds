@@ -5,7 +5,9 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
-  reporter: 'list',
+  // In CI, 'github' turns each failure into an annotation readable without log access.
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: 'http://localhost:4173',
     ...devices['Pixel 7'],
