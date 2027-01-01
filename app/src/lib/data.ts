@@ -182,6 +182,14 @@ export interface ImpactFile {
   now: Period
 }
 
+/** scripts/build_places.py: each station's location and its lifts' last 24 months. */
+export interface PlacesFile {
+  meta: { months: [string, string]; fetched_at: string }
+  /** n lifts with a record, b breakdowns and o lift hours out per month, t people trapped in 12 months. */
+  stations: Record<string, { ll: [number, number]; ada: number; n?: number; b?: number[]; o?: number[]; t?: number }>
+}
+
+export const loadPlaces = () => getJson<PlacesFile>('places.json')
 export const loadBaseline = () => getJson<BaselineFile>('baseline.json')
 export const loadBacktest = () => getJson<BacktestFile>('backtest.json')
 export const loadImpact = () => getJson<ImpactFile>('impact.json')

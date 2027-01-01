@@ -126,6 +126,14 @@ const SHAPES = {
   ),
   map: <path {...line} d="M6 16l17-7 18 7 17-7v39l-17 7-18-7-17 7zM23 9v39M41 16v39" />,
   share: <path {...line} d="M32 40V8M20 19L32 7l12 12M14 32v22h36V32" />,
+  station: (
+    <>
+      <path {...line} d="M6 58h52M12 58V24M52 58V24" />
+      <path d="M4 24L32 6l28 18z" fill="currentColor" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" />
+      <rect x="22" y="32" width="20" height="26" rx="3" fill="currentColor" />
+    </>
+  ),
+  play: <path d="M18 10l34 22-34 22z" fill="currentColor" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" />,
   plus: <path {...line} strokeWidth={8} d="M32 12v40M12 32h40" />,
   remove: <path {...line} strokeWidth={7} d="M16 16l32 32M48 16L16 48" />,
 } satisfies Record<string, ReactNode>

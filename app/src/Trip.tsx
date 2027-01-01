@@ -4,6 +4,7 @@ import { DataAge, ShareLink } from './Shared'
 import { type LiftRow, type LiveFile, type OddsFile, liftLabel, saveCache } from './lib/data'
 import type { Row } from './lib/model'
 import { go } from './lib/nav'
+import { type Station, stationsOf } from './lib/places'
 import { nyDateTime, nyWhen } from './lib/time'
 import { type Leg, type Trip, type TripView, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripPath } from './lib/trip'
 
@@ -21,25 +22,6 @@ const STAY: { min: number | null; label: string; icon: IconName }[] = [
   { min: 480, label: '8 hours later', icon: 'back' },
 ]
 
-interface Stop {
-  id: string
-  name: string
-  lines: string[]
-  lifts: LiftRow[]
-}
-
-function stopsOf(lifts: LiftRow[]): Map<string, Stop> {
-  const m = new Map<string, Stop>()
-  for (const l of lifts) {
-    const s = m.get(l.c) ?? { id: l.c, name: l.s, lines: [], lifts: [] }
-    if (!s.name.split(' / ').includes(l.s)) s.name += ` / ${l.s}`
-    s.lines = [...new Set([...s.lines, ...l.l])]
-    s.lifts.push(l)
-    m.set(l.c, s)
-  }
-  return m
-}
-
 export function TripScreen(props: {
   trip: Trip
   lifts: LiftRow[]
@@ -50,7 +32,7 @@ export function TripScreen(props: {
   liveError: boolean
 }) {
   const { trip, lifts, live, odds, baseline, now } = props
-  const stops = useMemo(() => stopsOf(lifts), [lifts])
+  const stops = useMemo(() => stationsOf(lifts), [lifts])
   const chosen = trip.stops.map((id) => stops.get(id)).filter((s) => s !== undefined)
   const [q, setQ] = useState('')
   const search = useRef<HTMLInputElement>(null)
@@ -155,7 +137,7 @@ function Result(props: {
   odds: OddsFile | null
   baseline: Row[] | null
   now: Date
-  stops: Stop[]
+  stops: Station[]
   change: (t: Partial<Trip>) => void
 }) {
   const { trip, lifts, live, odds, baseline, now, stops, change } = props
@@ -201,7 +183,7 @@ function Result(props: {
             const b = breakdowns(s.lifts)
             return (
               <li key={s.id}>
-                <strong>{s.name}:</strong>{' '}
+                <a href={`/station/${s.id}`}>{s.name}</a>:{' '}
                 {b.lifts ? `${b.total} breakdowns in the last 12 months across ${b.lifts} lift${b.lifts === 1 ? '' : 's'}.` : 'no history published.'}
               </li>
             )

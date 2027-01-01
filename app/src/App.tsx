@@ -13,6 +13,8 @@ import { type Trip, EMPTY_TRIP, parseTrip, tripPath } from './lib/trip'
 import { Icon, type IconName, LiftScene } from './Icons'
 import { LiftHistory, Scorecard } from './Scorecard'
 import { DataAge, ShareLink } from './Shared'
+import { Showcase } from './Showcase'
+import { StationScreen, StationsScreen } from './Station'
 import { TripScreen } from './Trip'
 
 const REFRESH_MS = 60_000
@@ -30,13 +32,15 @@ const POSITIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'platform', label: 'Platform', icon: 'platform' },
 ]
 
-type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip }
+type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip } | { name: 'station'; id: string } | { name: 'stations' }
 
 function readPath(): View {
   const [kind, id, flag, more] = decodeURI(location.pathname).slice(1).split('/')
   if (kind === 'trip') return { name: 'trip', trip: parseTrip(id, flag, more) }
   if (kind === 'replay' || flag === 'replay') return { name: 'replay', id: (kind === 'replay' && id) || null }
   if (kind === 'lift' && id) return { name: 'lift', liftId: id }
+  if (kind === 'station' && id) return { name: 'station', id }
+  if (kind === 'stations') return { name: 'stations' }
   if (kind === 'about') return { name: 'about' }
   if (kind === 'scorecard') return { name: 'scorecard' }
   return { name: 'home' }
@@ -96,6 +100,7 @@ export default function App() {
           Lift Odds
         </a>
         <nav className="toplinks">
+          <a href="/stations">Stations</a>
           <a href="/scorecard">Scorecard</a>
           <a href="/about">How it works</a>
         </nav>
@@ -109,6 +114,10 @@ export default function App() {
           <Scorecard />
         ) : view.name === 'lift' ? (
           <LiftScreen key={view.liftId} liftId={view.liftId} stations={stations} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
+        ) : view.name === 'station' ? (
+          <StationScreen key={view.id} id={view.id} lifts={lifts} live={live} now={now} liveError={liveError} />
+        ) : view.name === 'stations' ? (
+          <StationsScreen lifts={lifts} live={live} now={now} />
         ) : view.name === 'trip' ? (
           <TripScreen trip={view.trip} lifts={lifts} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
         ) : view.name === 'replay' ? (
@@ -167,12 +176,17 @@ function Home(props: {
     return m
   }, [stations, live])
 
+  const [showAll, setShowAll] = useState(false)
   const query = q.trim().toLowerCase()
-  const groups = [...byStation.entries()]
+  const found = [...byStation.entries()]
     .filter(([key]) => !query || key.toLowerCase().includes(query))
     .map(([key, lifts]) => ({ key, name: key.split('|')[0], lifts, out: lifts.filter((l) => outNow.has(l.id)).length }))
+    // Before a search: only what is broken now.
+    .filter((g) => query || g.out)
+    .map((g) => (query ? g : { ...g, lifts: g.lifts.filter((l) => outNow.has(l.id)) }))
     .sort((a, b) => b.out - a.out || a.name.localeCompare(b.name))
-    .slice(0, query ? 40 : 15)
+    .slice(0, 40)
+  const groups = query || showAll ? found : found.slice(0, 6)
 
   const checked = live ? new Date(live.checked_at) : null
   const stale = !checked || (now.getTime() - checked.getTime()) / 60000 > STALE_AFTER_MIN
@@ -183,6 +197,11 @@ function Home(props: {
         <Icon name="trip" />
         <strong>Check my trip</strong>
         <span>Every lift on your way, there and back.</span>
+      </button>
+      <button className="tile" onClick={() => go('/stations')}>
+        <Icon name="station" />
+        <strong>Find a reliable station</strong>
+        <span>See whose lifts break most, and what is nearby.</span>
       </button>
       <button className="tile" onClick={() => go('/replay')}>
         <Icon name="replay" />
@@ -228,7 +247,7 @@ function Home(props: {
       {!query && (
         <p className="hint">
           {outNow.size > 0 && !stale
-            ? `${outNow.size} step-free lift${outNow.size === 1 ? ' is' : 's are'} out right now. Stations with outages are listed first.`
+            ? `${outNow.size} step-free lift${outNow.size === 1 ? ' is' : 's are'} out right now.`
             : 'Search for your station.'}
         </p>
       )}
@@ -236,7 +255,7 @@ function Home(props: {
         {groups.map((g) => (
           <li key={g.key}>
             <h2>
-              {g.name} {g.out > 0 && <span className="tag">{g.out} out now</span>}
+              {g.lifts[0].c.startsWith('new:') ? g.name : <a href={`/station/${g.lifts[0].c}`}>{g.name}</a>} {g.out > 0 && <span className="tag">{g.out} out now</span>}
             </h2>
             <ul className="lifts">
               {g.lifts.map((l) => {
@@ -259,7 +278,13 @@ function Home(props: {
           </li>
         ))}
       </ul>
+      {groups.length < found.length && (
+        <p>
+          <button onClick={() => setShowAll(true)}>Show all {found.length} stations with a lift out</button>
+        </p>
+      )}
       {query && tiles}
+      <Showcase />
     </>
   )
 }
@@ -411,6 +436,9 @@ function LiftScreen(props: {
                 <p>{text}</p>
               </div>
             ))
+        )}
+        {!replay && !lift.c.startsWith('new:') && (
+          <p><a href={`/station/${lift.c}`}>Other stations with lifts near {lift.s}</a></p>
         )}
         <p className="small">These are the MTA's own directions and can be out of date. Check them against signs at the station.</p>
       </section>
@@ -686,6 +714,7 @@ function About({ odds }: { odds: OddsFile | null }) {
         <li><strong>If you need it now,</strong> we compare waiting with your other way and pick the plan that loses the least time on average.</li>
         <li><strong>If you need it later,</strong> we say "probably back" only at {Math.round(RELY_AT * 100)}% or more. Below that, we tell you to have another way ready.</li>
         <li><strong>If you check a trip,</strong> we look at every lift at your stations, there and back, including planned work that has not started. The worst one decides the answer. We do not plan your route.</li>
+        <li><strong>If you look up a station,</strong> we show its lifts' breakdowns from the MTA's monthly figures, per lift, and the closest other stations with lifts. Where no figures are published, we say so.</li>
       </ul>
       <p>
         Our own recording began in December 2026. Until it holds 50 outages like yours, we use 3,333 outages that Jeremia Kimelman

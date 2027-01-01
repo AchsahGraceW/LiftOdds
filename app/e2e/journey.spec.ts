@@ -114,6 +114,47 @@ test('clean addresses: links, Back, reload and old # links', async ({ page }) =>
   await expect(page).toHaveURL('/')
 })
 
+test('find a reliable station, read its record, and go to one nearby', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Find a reliable station/ }).click()
+  await expect(page).toHaveURL('/stations')
+  await page.getByRole('searchbox').fill('flushing av')
+  await page.getByRole('link', { name: 'Flushing Av' }).click()
+  await expect(page).toHaveURL('/station/98')
+  await expect(page.locator('#st-head')).toContainText('No lift reported out')
+  await expect(page.getByRole('heading', { name: /Its lifts break more often than at \d+% of stations/ })).toBeVisible()
+  await page.getByText('See the numbers as a table').click()
+  await expect(page.getByRole('row', { name: /Nov 2026/ })).toBeVisible()
+  await page.locator('.near a').first().click()
+  await expect(page).not.toHaveURL('/station/98')
+  await page.goto('/station/153')
+  await expect(page.locator('#st-head')).toContainText('1 of 3 out now')
+})
+
+test('old data gives no station status, and no record is never shown as perfect', async ({ page }) => {
+  await page.route('**/data/live.json', (r) => r.fulfill({ json: { ...live, checked_at: new Date(NOW - 30 * 60_000).toISOString() } }))
+  await page.route('**/data/places.json', (r) => r.fulfill({ status: 404, body: '' }))
+  await page.goto('/station/153')
+  await expect(page.locator('#st-head')).toContainText('No answer')
+  await expect(page.getByText(/That does not mean they never break/)).toBeVisible()
+})
+
+test('home plays a real outage and shows real screens', async ({ page }) => {
+  await page.goto('/')
+  const time = page.getByRole('slider', { name: 'Time of day' })
+  await expect(page.getByText('The lift is out', { exact: true })).toBeVisible()
+  await time.fill('157')
+  await expect(page.locator('.day-clock')).toHaveText('3:27 PM')
+  await expect(page.getByText('The lift is back', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Play the day' }).click()
+  await expect(page.locator('.day-clock')).toHaveText('9:00 PM', { timeout: 10_000 })
+  await expect(page.getByText(/^The sign was .* out\. We were .* out\.$/)).toBeVisible()
+  for (const img of await page.locator('.shots img').all()) {
+    await img.scrollIntoViewIfNeeded()
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300)
+  }
+})
+
 test('missing odds and history shows the MTA promise only', async ({ page }) => {
   await page.route('**/data/odds.json', (r) => r.fulfill({ status: 404, body: '' }))
   await page.route('**/data/baseline.json', (r) => r.fulfill({ status: 404, body: '' }))

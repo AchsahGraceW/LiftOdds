@@ -883,6 +883,312 @@ summary {
   cursor: pointer;
 }
 
+.stations h2 a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+/* ---------- Home: a real outage you can play ---------- */
+
+.day {
+  background: #111;
+  color: #fff;
+  border-radius: 28px;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  margin: 3rem 0 0;
+  --fg: #fff;
+  --bg: #111;
+  --muted: #d8d5cc;
+  --line: #4a4843;
+  --focus: #ffc21a;
+  --icon-hole: #111;
+}
+
+.day h2,
+.band h2 {
+  font-size: clamp(2rem, 6vw, 3.1rem);
+  line-height: 1.05;
+}
+
+.day-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin: 1.5rem 0;
+  color: #ff8a7a;
+}
+
+.day-now.in {
+  color: #6fe09b;
+}
+
+.day-clock {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(3rem, 13vw, 6.5rem);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-state {
+  margin: 0.4rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.day-track {
+  position: relative;
+  height: 48px;
+  margin: 0 14px;
+}
+
+.day-track::before,
+.day-fill {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: 0;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.day-track::before {
+  width: 100%;
+  background: #4a4843;
+}
+
+.day-fill {
+  background: #fff;
+}
+
+.day-mark {
+  position: absolute;
+  top: 4px;
+  width: 8px;
+  height: 40px;
+  margin-left: -4px;
+  border-radius: 4px;
+}
+
+.day .ours {
+  background: #ffc21a;
+}
+
+.day .sign {
+  background: #ff8a7a;
+}
+
+.day .real {
+  background: #6fe09b;
+}
+
+.day-track input {
+  position: absolute;
+  inset: 0 -14px;
+  width: calc(100% + 28px);
+  height: 48px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: grab;
+}
+
+.day-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 5px solid #111;
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.day-track input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 5px solid #111;
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.day-key,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.day-key div,
+.stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.day-key dd,
+.stats dd {
+  margin: 0;
+  font-size: 2.1rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+
+.stats dt {
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.day-key i {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  margin-right: 0.45rem;
+}
+
+/* ---------- Home: screenshots and numbers ---------- */
+
+.band {
+  margin: 3.5rem 0 0;
+}
+
+.band .stats dd {
+  font-size: clamp(3rem, 10vw, 5rem);
+}
+
+.shots {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 2rem 1.25rem;
+}
+
+.shots a {
+  display: block;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.shots strong {
+  display: block;
+  font-size: 1.5rem;
+  letter-spacing: -0.035em;
+  margin-top: 0.9rem;
+}
+
+.shots a:hover strong {
+  text-decoration: underline;
+}
+
+.phone {
+  display: block;
+  background: var(--sign);
+  border-radius: 24px;
+  padding: 1.75rem 1.75rem 0;
+  overflow: hidden;
+}
+
+.phone img {
+  display: block;
+  width: 100%;
+  max-width: 17rem;
+  height: auto;
+  aspect-ratio: 390 / 760;
+  margin: 0 auto;
+  border: 7px solid #111;
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+}
+
+/* ---------- Stations ---------- */
+
+/* The 24-month chart shrinks on a phone, so its labels start larger. */
+.months .tick {
+  font-size: 19px;
+}
+
+.month {
+  fill: var(--other);
+}
+
+.month.on {
+  fill: var(--ours);
+}
+
+.readout-line {
+  margin: 0.5rem 0;
+}
+
+.readout-line strong {
+  font-size: 1.9rem;
+  letter-spacing: -0.05em;
+}
+
+.near {
+  list-style: none;
+  padding: 0;
+}
+
+.near li {
+  border-top: 2px solid var(--line);
+  padding: 0.9rem 0;
+}
+
+.near p {
+  margin: 0.2rem 0 0;
+}
+
+.near a,
+.rank a {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.5rem 0;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--sign);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.switch button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+
+.rank {
+  padding-left: 2.2rem;
+}
+
+.rank li {
+  margin: 1.1rem 0;
+}
+
+.rank .tag {
+  margin-left: 0.4rem;
+}
+
+.rank-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.3rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

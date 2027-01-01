@@ -24,6 +24,8 @@ You pick your station and the lift by where it goes ("Mezzanine to Uptown platfo
 
 A trip uses more than one lift, and you also have to get home. **Check my trip** looks at every lift at your stations, for the way there and the way back, and lists the closures the MTA has already booked. It does not plan a route: our lift map cannot always tell which platform a lift serves in a big station, and a wrong step-free route can strand someone.
 
+**Find a reliable station** uses the MTA's own monthly figures. At Flushing Av the three lifts broke down 155 times in the 12 months to November 2026, up from 86 the year before, and people were trapped 84 times. A rider can see that before choosing where to get off, next to the closest other stations with lifts.
+
 When it does not know enough, it says so and shows only the MTA's promise.
 
 ## Does it work? We tested it on outages it had never seen

@@ -8,9 +8,9 @@ Every dataset is fetched by `scripts/download_data.py` into `data/raw/<date>/` (
 | equipment | [MTA lift and escalator equipment](https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene_equipments.json) | Open JSON, no key | MTA data feed terms | Lift station, levels, GTFS stop, alternative route |
 | gtfs | [MTA subway GTFS (static)](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip) | Open zip | MTA data feed terms | Train times (Phase 4) |
 | inventory | [NY Open Data 94fv-bak7](https://data.ny.gov/d/94fv-bak7) MTA Subway Elevator and Escalator Asset Inventory | Socrata API, no key | data.ny.gov terms | Service status, cross-check |
-| availability | [NY Open Data rc78-7x78](https://data.ny.gov/d/rc78-7x78) Elevator and Escalator Availability, beginning 2015 | Socrata API, no key | data.ny.gov terms | 12-month breakdowns and entrapments per lift |
+| availability | [NY Open Data rc78-7x78](https://data.ny.gov/d/rc78-7x78) Elevator and Escalator Availability, beginning 2015 | Socrata API, no key | data.ny.gov terms | 12-month breakdowns and entrapments per lift; 24 months per station |
 | stations | [NY Open Data 39hk-dx4f](https://data.ny.gov/d/39hk-dx4f) MTA Subway Stations | Socrata API, no key | data.ny.gov terms | ADA by direction, GTFS stop IDs |
-| complexes | [NY Open Data 5f5g-n3cz](https://data.ny.gov/d/5f5g-n3cz) MTA Subway Stations and Complexes | Socrata API, no key | data.ny.gov terms | Complex names |
+| complexes | [NY Open Data 5f5g-n3cz](https://data.ny.gov/d/5f5g-n3cz) MTA Subway Stations and Complexes | Socrata API, no key | data.ny.gov terms | Complex names, locations, step-free status |
 | outages_2018 | [Jeremia Kimelman's 2018 recording of lift outages](https://www.jeremiak.com/blog/mta-elevator-estimated-return/), [project page](https://www.jeremiak.com/projects/subway-elevators/) | CSV, no key | CC BY 4.0, as stated on the project page | The odds until our own recording is big enough, and the backtest |
 
 We are not affiliated with the MTA. Data was obtained from MTA servers and is stored on our own. We do not use MTA logos, maps or route symbols. Raw recorder snapshots stay in a private S3 bucket and are not republished.
@@ -50,6 +50,14 @@ We are not affiliated with the MTA. Data was obtained from MTA servers and is st
 - The scraper was down twice (21 February and 2 to 3 April): no return was noticed for over 6 hours, then several at once.
 - It keeps one promised time per outage. We cannot tell if that is the first or the last version.
 - The project page also links a longer recording on S3. That bucket no longer exists.
+
+### Station records (`scripts/build_places.py`), checked 1 Jan 2027
+
+- 127 stations with step-free lifts; 120 have a record, from 347 NYC Transit lifts in today's lift map, December 2024 to November 2026.
+- The other 7 have only lifts run by others, which report no breakdowns. The app says "no record", never "no breakdowns".
+- Those 347 lifts had 7,186 breakdowns and 1,441 entrapments in the last 12 months. This is below the 7,772 and 1,542 city total because that counts all 369 NYC Transit lifts.
+- Stations are ranked by breakdowns per lift, so a station is not marked down for having more lifts. Hours out include planned work.
+- Nearby stations use straight-line distance, not a route.
 
 ### Is 2018 still a fair guide? (`scripts/then_and_now.py`)
 
