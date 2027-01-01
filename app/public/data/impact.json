@@ -1,0 +1,23 @@
+{
+ "source": "https://data.ny.gov/d/rc78-7x78",
+ "fetched_at": "2027-01-01T06:30:01+00:00",
+ "note": "NYC Transit lifts. Hours out include planned work, because the MTA does not split them.",
+ "then": {
+  "from": "2018-03",
+  "to": "2018-05",
+  "lifts": 251,
+  "outages": 3682,
+  "breakdowns": 1613,
+  "times_people_trapped": 370,
+  "hours_out_per_outage": 4.86
+ },
+ "now": {
+  "from": "2025-12",
+  "to": "2026-11",
+  "lifts": 369,
+  "outages": 14364,
+  "breakdowns": 7772,
+  "times_people_trapped": 1542,
+  "hours_out_per_outage": 4.69
+ }
+}

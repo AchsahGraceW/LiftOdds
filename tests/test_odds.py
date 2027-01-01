@@ -4,8 +4,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "jobs"))
-from odds import (chance_back_within, kaplan_meier, pick_group, promise_bucket, shrink,  # noqa: E402
-                  still_out_curve, survival_at, wilson)
+from odds import (chance_back_within, kaplan_meier, promise_bucket, shrink, still_out_curve,  # noqa: E402
+                  survival_at, wilson)
 
 
 class KaplanMeierTests(unittest.TestCase):
@@ -65,17 +65,6 @@ class SmallNumberTests(unittest.TestCase):
         self.assertEqual(promise_bucket(2), "2 to 8 h")
         self.assertEqual(promise_bucket(30), "over 24 h")
         self.assertIsNone(promise_bucket(None))
-
-    def test_group_fallbacks(self):
-        outs = [{"reason": "Repair", "bucket": "under 2 h"}] * 4 + [{"reason": "Repair", "bucket": "2 to 8 h"}] * 8
-        label, members, note = pick_group(outs, "Repair", "under 2 h")
-        self.assertEqual(label, "Repair")
-        self.assertEqual(len(members), 12)
-        self.assertIn("bigger group", note)
-        label, members, note = pick_group(outs[:5], "Repair", "under 2 h")
-        self.assertIsNone(label)
-        self.assertEqual(members, [])
-        self.assertIn("MTA promise only", note)
 
 
 if __name__ == "__main__":

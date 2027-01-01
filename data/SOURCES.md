@@ -11,6 +11,7 @@ Every dataset is fetched by `scripts/download_data.py` into `data/raw/<date>/` (
 | availability | [NY Open Data rc78-7x78](https://data.ny.gov/d/rc78-7x78) Elevator and Escalator Availability, beginning 2015 | Socrata API, no key | data.ny.gov terms | 12-month breakdowns and entrapments per lift |
 | stations | [NY Open Data 39hk-dx4f](https://data.ny.gov/d/39hk-dx4f) MTA Subway Stations | Socrata API, no key | data.ny.gov terms | ADA by direction, GTFS stop IDs |
 | complexes | [NY Open Data 5f5g-n3cz](https://data.ny.gov/d/5f5g-n3cz) MTA Subway Stations and Complexes | Socrata API, no key | data.ny.gov terms | Complex names |
+| outages_2018 | [Jeremia Kimelman's 2018 recording of lift outages](https://www.jeremiak.com/blog/mta-elevator-estimated-return/), [project page](https://www.jeremiak.com/projects/subway-elevators/) | CSV, no key | CC BY 4.0, as stated on the project page | The odds until our own recording is big enough, and the backtest |
 
 We are not affiliated with the MTA. Data was obtained from MTA servers and is stored on our own. We do not use MTA logos, maps or route symbols. Raw recorder snapshots stay in a private S3 bucket and are not republished.
 
@@ -41,3 +42,16 @@ We are not affiliated with the MTA. Data was obtained from MTA servers and is st
 
 - Text rules read 366 of 398 lifts. The other 32 (multi-landing lifts, platform-to-platform transfers, Oculus and Fulton Center) are hand-drafted in `data/lift_review.json` and marked `verified: false`.
 - A 20-row random hand check is in `data/sample_check.md`: 19 of 20 on the first pass, 20 of 20 after one rule fix.
+
+### The 2018 recording (`scripts/build_baseline.py`), checked 1 Jan 2027
+
+- 4,359 outages, polled every minute from 21 February to 22 May 2018. 3,333 kept.
+- Dropped: 595 on lifts not in today's step-free map, 286 that started in the last week (the file lists finished outages only, so slow ones from that week are missing), 105 with reasons the feed no longer uses, 25 already out when recording began, 8 with an unreadable time, 7 that ended while the 2018 scraper was down.
+- The scraper was down twice (21 February and 2 to 3 April): no return was noticed for over 6 hours, then several at once.
+- It keeps one promised time per outage. We cannot tell if that is the first or the last version.
+- The project page also links a longer recording on S3. That bucket no longer exists.
+
+### Is 2018 still a fair guide? (`scripts/then_and_now.py`)
+
+- Hours out of service per outage, NYC Transit lifts, from rc78-7x78: 4.86 in March to May 2018, 4.69 in December 2025 to November 2026. This includes planned work, which the MTA does not split out.
+- In those last 12 months: 369 lifts, 7,772 unscheduled outages, 1,542 entrapments.

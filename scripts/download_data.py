@@ -51,6 +51,12 @@ SOURCES = {
         "file": "gtfs_subway.zip",
         "about": "MTA regular subway GTFS timetable (static), for train times in Phase 4",
     },
+    "outages_2018": {
+        "url": "https://www.jeremiak.com/data/mta-elevators/outages-estimated-returns.csv",
+        "file": "outages-estimated-returns.csv",
+        "folder": "study-2018",  # a finished study, so one fixed folder instead of a dated one
+        "about": "Jeremia Kimelman's 2018 minute-by-minute recording of lift outages, promises and returns (CC BY 4.0)",
+    },
 }
 
 
@@ -71,14 +77,13 @@ def main():
     args = ap.parse_args()
     names = [n for n in args.only.split(",") if n] or list(SOURCES)
     now = datetime.now(timezone.utc)
-    out_dir = ROOT / "data" / "raw" / now.strftime("%Y-%m-%d")
-    out_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = ROOT / "data" / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     for name in names:
         src = SOURCES[name]
         status, body = fetch(src["url"])
-        path = out_dir / src["file"]
+        path = ROOT / "data" / "raw" / src.get("folder", now.strftime("%Y-%m-%d")) / src["file"]
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
         entry = {
             "url": src["url"],

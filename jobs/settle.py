@@ -17,8 +17,9 @@ import json
 import os
 from datetime import datetime, timezone
 
-from build_odds import MODEL_VERSION, build, outage_id
+from build_odds import build, outage_id
 from feed import FeedError, decode
+from model import MODEL_VERSION, PLANNED_REASONS, load_baseline
 from scorecard import make_forecasts, score, summarise
 from stitch import stitch
 
@@ -60,7 +61,7 @@ def forecast_key(f):
     return f"{outage_id(f['outage'])}|{f['horizon_label']}|{f['model_version']}"
 
 
-def run(store, db=None, now=None, log=print):
+def run(store, db=None, now=None, log=print, baseline=()):
     now = now or datetime.now(timezone.utc)
     polls, stats = load_polls(store)
     finished, still_open = stitch(polls)
@@ -72,9 +73,9 @@ def run(store, db=None, now=None, log=print):
     existing = {k.rsplit("/", 1)[1][:-5] for k in store.list("forecasts/")}
     forecasts = []
     for o in everything:
-        if not o["seen_from_start"] or o["reason"] == "Planned Work":
+        if not o["seen_from_start"] or o["reason"] in PLANNED_REASONS:
             continue  # we never saw its first promise, or it is scheduled work
-        for f in make_forecasts(o, everything, MODEL_VERSION):
+        for f in make_forecasts(o, everything, MODEL_VERSION, baseline):
             fid = forecast_key(f)
             f["id"] = fid
             forecasts.append(f)
@@ -151,4 +152,4 @@ def handler(event, context):
     if os.environ.get("AMPLIFY_BACKEND_URL"):
         from db import BackendWriter
         db = BackendWriter(os.environ["AMPLIFY_BACKEND_URL"], os.environ.get("AWS_REGION", "us-east-1"))
-    return run(store, db)
+    return run(store, db, baseline=load_baseline())

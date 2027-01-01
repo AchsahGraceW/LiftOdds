@@ -7,8 +7,9 @@ Rules (from the build plan, Phase 3 step 1):
 - A failed check proves nothing: it neither continues nor ends an outage.
 - Gone for one good check is a flicker, not a repair.
 - Every version of the promised return time is kept.
-- Outages already open at the first good check are marked seen_from_start=False and are
-  left out of promise statistics, because their first promise was never seen.
+- Outages already open at the first good check, or first seen after a gap, are marked
+  seen_from_start=False and are left out of promise statistics, because their first promise
+  may never have been seen.
 - If the recording has a gap longer than GAP_MINUTES, an outage that ended inside it is
   marked end_certain=False.
 - If a lift's start time is edited while it is out, the two records are joined.
@@ -69,7 +70,7 @@ def stitch(polls):
                         o["start"] = start
                         live[key] = o
                     else:
-                        o = live[key] = _new(lift, start, r, at, seen_from_start=prev_ok is not None)
+                        o = live[key] = _new(lift, start, r, at, seen_from_start=prev_ok is not None and not gap)
                 eta = parse_time(r["estimatedreturntoservice"])
                 if eta != o["promises"][-1][1]:
                     o["promises"].append((at, eta))

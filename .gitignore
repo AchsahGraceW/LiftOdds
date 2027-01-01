@@ -32,3 +32,6 @@ app/test-results/
 app/playwright-report/
 app/e2e/screenshots/
 
+
+# Local recording made by scripts/record_local.py (copied to S3 once the bucket exists)
+data/recording/

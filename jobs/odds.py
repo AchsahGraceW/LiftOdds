@@ -7,8 +7,8 @@ for as long as we have watched them, and then drop out of the risk set. Ignoring
 make repairs look faster than they are.
 """
 import math
+from bisect import bisect_right
 
-GROUP_MIN = 10       # below this, use the bigger group and say so
 SHRINK_WEIGHT = 10   # pull small groups toward the overall rate
 PROMISE_BUCKETS = [(0, 2, "under 2 h"), (2, 8, "2 to 8 h"), (8, 24, "8 to 24 h"), (24, None, "over 24 h")]
 
@@ -38,13 +38,8 @@ def kaplan_meier(durations, ended):
 def survival_at(km, t):
     """S(t) from a kaplan_meier() result: chance still out after t minutes."""
     times, surv = km
-    s = 1.0
-    for ti, si in zip(times, surv):
-        if ti <= t:
-            s = si
-        else:
-            break
-    return s
+    i = bisect_right(times, t)
+    return surv[i - 1] if i else 1.0
 
 
 def chance_back_within(km, elapsed, more):
@@ -88,19 +83,3 @@ def promise_bucket(promised_hours):
         if promised_hours >= lo and (hi is None or promised_hours < hi):
             return label
     return None
-
-
-def pick_group(outages, reason, bucket):
-    """Narrowest group with at least GROUP_MIN outages: reason+bucket, then reason, then all.
-    Returns (label, members, note). members is [] if even 'all' is too small: give no odds."""
-    tries = [
-        (f"{reason}, promised {bucket}", lambda o: o["reason"] == reason and o["bucket"] == bucket),
-        (reason, lambda o: o["reason"] == reason),
-        ("all unplanned outages", lambda o: True),
-    ]
-    for i, (label, pred) in enumerate(tries):
-        members = [o for o in outages if pred(o)]
-        if len(members) >= GROUP_MIN:
-            note = None if i == 0 else f"Fewer than {GROUP_MIN} similar outages, so this uses the bigger group: {label}."
-            return label, members, note
-    return None, [], f"Fewer than {GROUP_MIN} outages recorded, so no odds. Showing the MTA promise only."

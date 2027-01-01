@@ -67,5 +67,14 @@
     "bytes": 5606305,
     "sha256": "acb122715bd90aeacf61f4559722ccf0b7de9c63317200a6dd7480246488f1e6",
     "http": 200
+  },
+  "outages_2018": {
+    "url": "https://www.jeremiak.com/data/mta-elevators/outages-estimated-returns.csv",
+    "about": "Jeremia Kimelman's 2018 minute-by-minute recording of lift outages, promises and returns (CC BY 4.0)",
+    "fetched_at": "2027-01-01T06:25:15.057467Z",
+    "file": "data/raw/study-2018/outages-estimated-returns.csv",
+    "bytes": 759291,
+    "sha256": "e93cb537163d793b61b8c69f3ab5b12b8c56d5dc8dd119935a031c3297ff2fb0",
+    "http": 200
   }
 }

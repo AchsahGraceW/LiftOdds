@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "jobs"))
 import settle  # noqa: E402
+from model import load_baseline  # noqa: E402
 from scorecard import score, summarise  # noqa: E402
 
 T0 = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc)
@@ -86,7 +87,8 @@ class SettleTests(unittest.TestCase):
         odds = json.loads(self.store.o["public/odds.json"])
         self.assertEqual(odds["recording"]["failed"], 2)
         self.assertGreaterEqual(odds["counts"]["finished"], 30)
-        self.assertIn("curve", odds["groups"]["Repair"])
+        self.assertEqual(sum(r[0] == "Repair" for r in odds["rows"]), 31)
+        self.assertFalse(any(r[0] == "Capital Replacement" for r in odds["rows"]))
 
     def test_forecasts_written_once_and_never_overwritten(self):
         settle.run(self.store, now=self.now, log=lambda *_: None)
@@ -103,11 +105,17 @@ class SettleTests(unittest.TestCase):
         # The earliest outages had no history, so they got no Lift Odds chance (too few earlier outages).
         self.assertTrue(all("liftodds" not in f["chances"] for f in first[:3]))
 
+    def test_baseline_gives_forecasts_from_the_first_outage(self):
+        settle.run(self.store, now=self.now, log=lambda *_: None, baseline=load_baseline())
+        first = [json.loads(self.store.o[k]) for k in sorted(self.store.o) if k.startswith("forecasts/")]
+        self.assertTrue(all("liftodds" in f["chances"] and f["group"] == "baseline_2018" for f in first))
+        self.assertEqual({f["horizon"] for f in first}, {"1h", "3h", "6h", "promised"})
+
     def test_running_twice_gives_same_odds(self):
         settle.run(self.store, now=self.now, log=lambda *_: None)
-        a = json.loads(self.store.o["public/odds.json"])["groups"]
+        a = json.loads(self.store.o["public/odds.json"])["rows"]
         settle.run(self.store, now=self.now, log=lambda *_: None)
-        b = json.loads(self.store.o["public/odds.json"])["groups"]
+        b = json.loads(self.store.o["public/odds.json"])["rows"]
         self.assertEqual(a, b)
 
 

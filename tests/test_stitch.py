@@ -67,6 +67,12 @@ class StitchTests(unittest.TestCase):
         done, _ = stitch(polls)
         self.assertFalse(done[0]["end_certain"])
 
+    def test_first_seen_after_a_gap_is_not_seen_from_start(self):
+        # It may have gone out, and had its promise changed, while we were not looking.
+        polls = [(minute(0), [OTHER]), (minute(30), [OTHER, row()]), (minute(31), [OTHER, row()])]
+        _, open_ = stitch(polls)
+        self.assertFalse(next(o for o in open_ if o["lift"] == "EL100")["seen_from_start"])
+
     def test_start_time_edit_joins_records(self):
         polls = [(minute(0), [OTHER]), (minute(1), [OTHER, row(start="01/05/2027 08:30:00 AM")]),
                  (minute(2), [OTHER, row(start="01/05/2027 08:25:00 AM")]), (minute(3), [OTHER]), (minute(4), [OTHER])]

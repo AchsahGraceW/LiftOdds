@@ -20,23 +20,21 @@ def outage(i, minutes, reason="Repair", ended=True, promised_h=1.0, seen=True):
 
 
 class BuildOddsTests(unittest.TestCase):
-    def test_groups_curves_and_traceability(self):
+    def test_one_traceable_row_per_outage(self):
         finished = [outage(i, 30 + i) for i in range(12)]
         still = [outage(50, 0, ended=False)]
         out, recs = build(finished, still, now=NOW)
-        g = out["groups"]["Repair|under 2 h"]
-        self.assertEqual(g["n"], 13)
-        self.assertIn("curve", g)
-        self.assertEqual(len(g["ids"]), 13)  # every number traceable to outage IDs
+        self.assertEqual(len(out["rows"]), 13)
+        self.assertEqual({r[4] for r in out["rows"]}, {r["id"] for r in recs})  # every number traceable to outage IDs
         self.assertEqual(out["counts"]["still_open"], 1)
-
-    def test_small_group_has_no_curve(self):
-        out, _ = build([outage(i, 30) for i in range(3)], [], now=NOW)
-        self.assertNotIn("curve", out["groups"]["all"])
+        reason, promised, lasted, ended, oid = next(r for r in out["rows"] if r[3] == 0)
+        self.assertEqual((reason, promised, lasted), ("Repair", 60, 5 * 24 * 60 + 50))  # open: lasted so far
+        self.assertEqual(out["rows"], sorted(out["rows"], key=lambda r: r[4].split("@")[1]))  # oldest first
 
     def test_planned_work_excluded_from_repair_odds(self):
         out, _ = build([outage(i, 30, reason="Planned Work") for i in range(12)], [], now=NOW)
         self.assertEqual(out["counts"]["usable"], 0)
+        self.assertEqual(out["rows"], [])
         self.assertEqual(out["counts"]["excluded"]["planned_work"], 12)
 
     def test_promise_stats(self):
