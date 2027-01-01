@@ -22,6 +22,8 @@ You pick your station and the lift by where it goes ("Mezzanine to Uptown platfo
 - **Now:** it compares waiting with your other way and says WAIT, GO or CLOSE CALL, with a "leave by" time.
 - **Later today or tomorrow:** it says PROBABLY BACK, MAYBE, or PLAN ANOTHER WAY, with the count behind it ("35 of 50 similar lifts were").
 
+A trip uses more than one lift, and you also have to get home. **Check my trip** looks at every lift at your stations, for the way there and the way back, and lists the closures the MTA has already booked. It does not plan a route: our lift map cannot always tell which platform a lift serves in a big station, and a wrong step-free route can strand someone.
+
 When it does not know enough, it says so and shows only the MTA's promise.
 
 ## Does it work? We tested it on outages it had never seen

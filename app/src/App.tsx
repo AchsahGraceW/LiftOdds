@@ -6,9 +6,12 @@ import {
 } from './lib/data'
 import { STALE_AFTER_MIN } from './lib/decide'
 import { type Row, type Source, knownAt, startOf } from './lib/model'
-import { ago, duration, nyDateTime, nyWhen } from './lib/time'
+import { duration, nyDateTime, nyWhen } from './lib/time'
 import { type Look, RELY_AT, buildPlan, buildVerdict, look } from './lib/verdict'
+import { type Trip, EMPTY_TRIP, parseTrip, tripHash } from './lib/trip'
 import { LiftHistory, Scorecard } from './Scorecard'
+import { DataAge, ShareLink } from './Shared'
+import { TripScreen } from './Trip'
 
 const REFRESH_MS = 60_000
 const REROUTE_CHOICES = [10, 20, 30, 45, 60]
@@ -25,11 +28,12 @@ const POSITIONS = [
   { id: 'platform', label: 'Platform' },
 ]
 
-type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' }
+type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip }
 
 function readHash(): View {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''))
-  const [kind, id, flag] = h.split('/')
+  const [kind, id, flag, more] = h.split('/')
+  if (kind === 'trip') return { name: 'trip', trip: parseTrip(id, flag, more) }
   if (kind === 'replay' || flag === 'replay') return { name: 'replay', id: (kind === 'replay' && id) || null }
   if (kind === 'lift' && id) return { name: 'lift', liftId: id }
   if (kind === 'about') return { name: 'about' }
@@ -54,6 +58,7 @@ export default function App() {
   const [odds, setOdds] = useState<OddsFile | null>(null)
   const [liveError, setLiveError] = useState(false)
   const now = useNow()
+  const lifts = useMemo(() => (stations ? allLifts(stations, live) : []), [stations, live])
 
   useEffect(() => {
     const onHash = () => setView(readHash())
@@ -81,7 +86,7 @@ export default function App() {
   }, [refresh])
 
   // Past outages are only needed once a lift is open, so the home page stays small.
-  const needsBaseline = view.name === 'lift' || view.name === 'replay'
+  const needsBaseline = view.name === 'lift' || view.name === 'replay' || view.name === 'trip'
   useEffect(() => {
     if (needsBaseline && !baseline) loadBaseline().then((b) => setBaseline(b.rows), () => setBaseline([]))
   }, [needsBaseline, baseline])
@@ -106,6 +111,8 @@ export default function App() {
           <Scorecard />
         ) : view.name === 'lift' ? (
           <LiftScreen key={view.liftId} liftId={view.liftId} stations={stations} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
+        ) : view.name === 'trip' ? (
+          <TripScreen trip={view.trip} lifts={lifts} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
         ) : view.name === 'replay' ? (
           <Replay id={view.id} stations={stations} baseline={baseline} />
         ) : (
@@ -176,6 +183,13 @@ function Home(props: {
     <>
       <h1>My lift is out</h1>
       <DataAge checked={checked} now={now} error={props.liveError} />
+      <section className="card">
+        <h2>Going somewhere?</h2>
+        <p>Check every lift on your trip, there and back.</p>
+        <button className="secondary" onClick={() => (location.hash = tripHash(loadCache<Trip>('trip') ?? EMPTY_TRIP))}>
+          Check my trip
+        </button>
+      </section>
       <label className="field">
         <span>Station</span>
         <input
@@ -232,18 +246,6 @@ function Home(props: {
         </button>
       </section>
     </>
-  )
-}
-
-function DataAge({ checked, now, error }: { checked: Date | null; now: Date; error?: boolean }) {
-  if (!checked) return <p className="age bad">⚠ No lift data yet. {error ? 'The MTA feed could not be reached.' : ''}</p>
-  const ageMin = (now.getTime() - checked.getTime()) / 60000
-  const stale = ageMin > STALE_AFTER_MIN
-  return (
-    <p className={stale ? 'age bad' : 'age'} role={stale ? 'alert' : undefined}>
-      {stale ? '⚠ ' : ''}MTA lift data checked {ago(checked, now)}
-      {stale ? `. Our data is ${Math.round(ageMin)} minutes old, so we give no verdict.` : '.'}
-    </p>
   )
 }
 
@@ -483,32 +485,6 @@ function Answer(props: {
   )
 }
 
-function ShareLink() {
-  const [copied, setCopied] = useState(false)
-  const url = location.href
-  return (
-    <p>
-      <button
-        className="secondary"
-        onClick={async () => {
-          try {
-            if (navigator.share) await navigator.share({ title: 'Lift Odds', url })
-            else {
-              await navigator.clipboard.writeText(url)
-              setCopied(true)
-            }
-          } catch {
-            /* user cancelled share */
-          }
-        }}
-      >
-        Share this answer
-      </button>
-      {copied && <span role="status"> Link copied.</span>}
-    </p>
-  )
-}
-
 // ---------- What past outages say, in one card ----------
 
 function sourceText(s: Source) {
@@ -673,6 +649,7 @@ function About({ odds }: { odds: OddsFile | null }) {
       <ul>
         <li><strong>If you need it now,</strong> we compare waiting with your other way and pick the plan that loses the least time on average.</li>
         <li><strong>If you need it later,</strong> we say "probably back" only at {Math.round(RELY_AT * 100)}% or more. Below that, we tell you to have another way ready.</li>
+        <li><strong>If you check a trip,</strong> we look at every lift at your stations, there and back, including planned work that has not started. The worst one decides the answer. We do not plan your route.</li>
       </ul>
       <p>
         Our own recording began in December 2026. Until it holds 50 outages like yours, we use 3,333 outages that Jeremia Kimelman

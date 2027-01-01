@@ -76,6 +76,25 @@ test('need it later: a chance by a clock time, beside what the sign says', async
   await expect(page.locator('#plan-head')).toContainText('PROBABLY BACK')
 })
 
+test('check a trip there and back, and say which lift you do not use', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Check my trip' }).click()
+  await page.getByRole('searchbox').fill('125')
+  await page.getByRole('button', { name: /Add 125 St A C B D/ }).click()
+  await page.getByRole('searchbox').fill('columbus')
+  await page.getByRole('button', { name: /Add 59 St-Columbus Circle/ }).click()
+  await expect(page.locator('#trip-head')).toContainText('Plan another way')
+  await page.getByRole('button', { name: 'In 3 hours' }).click()
+  await page.getByRole('button', { name: '8 hours later' }).click()
+  await expect(page.locator('#trip-head')).toContainText('Have another way ready')
+  await expect(page.getByText(/Going, .*70% chance it is back/)).toBeVisible()
+  await expect(page.getByText(/Coming back, .*9\d% chance it is back|Coming back, .*100% chance it is back/)).toBeVisible()
+  await page.reload()
+  await expect(page.locator('#trip-head')).toContainText('Have another way ready')
+  await page.getByRole('button', { name: /I don't use this lift/ }).click()
+  await expect(page.locator('#trip-head')).toContainText('No lift reported out')
+})
+
 test('missing odds and history shows the MTA promise only', async ({ page }) => {
   await page.route('**/data/odds.json', (r) => r.fulfill({ status: 404, body: '' }))
   await page.route('**/data/baseline.json', (r) => r.fulfill({ status: 404, body: '' }))

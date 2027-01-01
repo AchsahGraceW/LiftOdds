@@ -1,0 +1,242 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { DataAge, ShareLink } from './Shared'
+import { type LiftRow, type LiveFile, type OddsFile, liftLabel, saveCache } from './lib/data'
+import type { Row } from './lib/model'
+import { nyDateTime, nyWhen } from './lib/time'
+import { type Leg, type Trip, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripHash } from './lib/trip'
+
+const GO = [
+  { min: 0, label: 'Now' },
+  { min: 60, label: 'In 1 hour' },
+  { min: 180, label: 'In 3 hours' },
+  { min: 360, label: 'In 6 hours' },
+  { min: 1440, label: 'This time tomorrow' },
+]
+const STAY = [
+  { min: null, label: 'Not coming back' },
+  { min: 120, label: '2 hours later' },
+  { min: 240, label: '4 hours later' },
+  { min: 480, label: '8 hours later' },
+]
+
+interface Stop {
+  id: string
+  name: string
+  lines: string[]
+  lifts: LiftRow[]
+}
+
+function stopsOf(lifts: LiftRow[]): Map<string, Stop> {
+  const m = new Map<string, Stop>()
+  for (const l of lifts) {
+    const s = m.get(l.c) ?? { id: l.c, name: l.s, lines: [], lifts: [] }
+    if (!s.name.split(' / ').includes(l.s)) s.name += ` / ${l.s}`
+    s.lines = [...new Set([...s.lines, ...l.l])]
+    s.lifts.push(l)
+    m.set(l.c, s)
+  }
+  return m
+}
+
+export function TripScreen(props: {
+  trip: Trip
+  lifts: LiftRow[]
+  live: LiveFile | null
+  odds: OddsFile | null
+  baseline: Row[] | null
+  now: Date
+  liveError: boolean
+}) {
+  const { trip, lifts, live, odds, baseline, now } = props
+  const stops = useMemo(() => stopsOf(lifts), [lifts])
+  const chosen = trip.stops.map((id) => stops.get(id)).filter((s) => s !== undefined)
+  const [q, setQ] = useState('')
+  const search = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (trip.stops.length) saveCache('trip', trip)
+  }, [trip])
+
+  // replace, not push: the Back button should leave the page, not undo each tap.
+  const change = (t: Partial<Trip>) => location.replace(`#${tripHash({ ...trip, ...t })}`)
+
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const found = words.length
+    ? [...stops.values()].filter((s) => !trip.stops.includes(s.id) && words.every((w) => s.name.toLowerCase().includes(w))).slice(0, 8)
+    : []
+
+  return (
+    <>
+      <p className="crumb">
+        <a href="#/">← Stations</a>
+      </p>
+      <h1>Check my trip</h1>
+      <p>One broken lift can end a trip, or stop you getting home. Add the stations where you get on, change and get off.</p>
+      <DataAge checked={live ? new Date(live.checked_at) : null} now={now} error={props.liveError} />
+
+      {chosen.length > 0 && (
+        <ol className="stops" aria-label="Stations on your trip">
+          {chosen.map((s) => (
+            <li key={s.id}>
+              <span>
+                <strong>{s.name}</strong> <span className="lift-meta">{s.lines.join(' ')}</span>
+              </span>
+              <button aria-label={`Remove ${s.name}`} onClick={() => { change({ stops: trip.stops.filter((c) => c !== s.id) }); search.current?.focus() }}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {trip.stops.length < MAX_STOPS && (
+        <>
+          <label className="field">
+            <span>{chosen.length ? 'Add another station' : 'First station'}</span>
+            <input ref={search} type="search" value={q} placeholder="Search, for example 125 St" autoComplete="off" onChange={(e) => setQ(e.target.value)} />
+          </label>
+          {words.length > 0 && found.length === 0 && (
+            <p role="status">No station with a lift matches. Our map only has stations with lifts, so a missing one may have stairs only.</p>
+          )}
+          <ul className="lifts" aria-label="Matching stations">
+            {found.map((s) => (
+              <li key={s.id}>
+                <button className="lift" onClick={() => { change({ stops: [...trip.stops, s.id] }); setQ(''); search.current?.focus() }}>
+                  <span className="lift-where">Add {s.name}</span>
+                  <span className="lift-meta">{s.lines.join(' ')}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {chosen.length > 0 && (
+        <>
+          <fieldset className="choices">
+            <legend>When do you go?</legend>
+            {GO.map((c) => (
+              <button key={c.min} aria-pressed={trip.goInMin === c.min} onClick={() => change({ goInMin: c.min })}>{c.label}</button>
+            ))}
+          </fieldset>
+          <fieldset className="choices">
+            <legend>When do you come back?</legend>
+            {STAY.map((c) => (
+              <button key={c.label} aria-pressed={trip.stayMin === c.min} onClick={() => change({ stayMin: c.min })}>{c.label}</button>
+            ))}
+          </fieldset>
+          <Result {...{ trip, lifts, live, odds, baseline, now }} stops={chosen} change={change} />
+          <ShareLink label="Share this trip" />
+        </>
+      )}
+    </>
+  )
+}
+
+const HEADS = {
+  clear: { icon: '✓', cls: 'rely', head: 'No lift reported out', body: 'The MTA lists no outage at your stations for these times. A lift can still break, so check again before you leave.' },
+  rely: { icon: '✓', cls: 'rely', head: 'Probably fine', body: 'A lift is out now, but it will probably be back when you need it. Check again before you leave.' },
+  maybe: { icon: '≈', cls: 'maybe', head: 'Have another way ready', body: 'A lift you may need could still be out.' },
+  unknown: { icon: 'ⓘ', cls: 'none', head: 'We cannot say', body: 'A lift is out and too few past outages are like it. We only have the MTA promise.' },
+  unlikely: { icon: '➜', cls: 'unlikely', head: 'Plan another way', body: 'A lift at your stations is out, or will probably be out, when you need it.' },
+}
+
+function Result(props: {
+  trip: Trip
+  lifts: LiftRow[]
+  live: LiveFile | null
+  odds: OddsFile | null
+  baseline: Row[] | null
+  now: Date
+  stops: Stop[]
+  change: (t: Partial<Trip>) => void
+}) {
+  const { trip, lifts, live, odds, baseline, now, stops, change } = props
+  const v = useMemo(() => checkTrip({ trip, lifts, live, odds, baseline, now }), [trip, lifts, live, odds, baseline, now])
+  const booked = useMemo(() => bookedAhead(trip.stops, lifts, live, now), [trip.stops, lifts, live, now])
+  if (!baseline) return <p role="status">Checking your lifts…</p>
+  const h = HEADS[v.overall]
+  const toggle = (id: string) => change({ skip: trip.skip.includes(id) ? trip.skip.filter((s) => s !== id) : [...trip.skip, id] })
+  return (
+    <>
+      <section className={`verdict ${v.stale ? 'none' : h.cls}`} aria-labelledby="trip-head">
+        <div aria-live="polite">
+          <p id="trip-head" className="verdict-word">
+            <span aria-hidden="true">{v.stale ? '⚠' : h.icon}</span> {v.stale ? 'No answer' : h.head}
+          </p>
+          <p className="verdict-body">{v.stale ? 'Our data is too old to advise you. Check again before you travel.' : h.body}</p>
+        </div>
+        {v.troubles.map((t) => <TroubleCard key={t.lift.id} t={t} now={now} toggle={() => toggle(t.lift.id)} />)}
+      </section>
+
+      {booked.length > 0 && (
+        <section className="card">
+          <h2>Work already booked at your stations</h2>
+          <ul className="plain">
+            {booked.map((b) => (
+              <li key={`${b.lifts[0].id}${b.from.getTime()}`}>
+                <strong>{nyDateTime(b.from)}</strong>
+                {b.until ? ` to ${nyDateTime(b.until)}` : ''}: {b.lifts[0].s}, {b.lifts.map((l) => `${liftLabel(l)} (${l.id})`).join('; ')}.
+              </li>
+            ))}
+          </ul>
+          <p className="small">From the MTA's planned outage list. Dates can change.</p>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>How often these lifts break</h2>
+        <ul className="plain">
+          {stops.map((s) => {
+            const b = breakdowns(s.lifts)
+            return (
+              <li key={s.id}>
+                <strong>{s.name}:</strong>{' '}
+                {b.lifts ? `${b.total} breakdowns in the last 12 months across ${b.lifts} lift${b.lifts === 1 ? '' : 's'}.` : 'no history published.'}
+              </li>
+            )
+          })}
+        </ul>
+        <p className="small">From the MTA's monthly lift history. You may not need every lift at a station.</p>
+      </section>
+    </>
+  )
+}
+
+function TroubleCard({ t, now, toggle }: { t: Trouble; now: Date; toggle: () => void }) {
+  return (
+    <div className={t.skipped ? 'trouble skipped' : 'trouble'}>
+      <h2>
+        {t.lift.s}: {liftLabel(t.lift)}
+      </h2>
+      <p className="lift-meta">
+        {t.lift.l.join(' ')} · {t.lift.id} · {t.outage ? <strong>✕ Out now</strong> : 'Working now'}
+        {t.outage?.promised ? `, sign says back ${nyWhen(new Date(t.outage.promised), now)}` : ''}
+      </p>
+      {!t.skipped && (
+        <ul className="plain">
+          {t.legs.map((l) => (
+            <li key={l.way}>
+              <strong>{l.way === 'there' ? 'Going' : 'Coming back'}, {nyWhen(l.at, now)}:</strong> {legText(l, now)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="row">
+        <a href={`#/lift/${t.lift.id}`} aria-label={`The other way around ${t.lift.id}`}>See the other way</a>
+        <button aria-pressed={t.skipped} onClick={toggle}>
+          {t.skipped ? '✓ ' : ''}I don't use this lift<span className="sr-only"> {t.lift.id}</span>
+        </button>
+      </p>
+    </div>
+  )
+}
+
+function legText(l: Leg, now: Date): string {
+  if (l.booked) return `planned work is booked${l.booked.promised ? ` until ${nyWhen(new Date(l.booked.promised), now)}` : ''}.`
+  if (!l.plan) return 'no outage reported for this time.'
+  if (l.at.getTime() <= now.getTime()) return 'it is out.'
+  if (l.plan.block?.kind === 'planned_work') return l.plan.signSaysBack ? 'planned work should be over, but schedules slip.' : 'planned work will still be going on.'
+  if (l.plan.chance === null) return 'too few similar outages to give odds.'
+  return `${Math.round(l.plan.chance * 100)}% chance it is back.`
+}

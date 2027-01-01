@@ -41,7 +41,7 @@ test.describe('offline', () => {
     await expect(page.getByText(/MTA lift data checked .* ago/)).toBeVisible()
   })
 })
-for (const path of ['/', '/#/lift/EL144', '/#/replay', '/#/scorecard', '/#/about']) {
+for (const path of ['/', '/#/lift/EL144', '/#/replay', '/#/scorecard', '/#/about', '/#/trip/153/180-240']) {
   test(`no serious accessibility issues: ${path}`, async ({ page }) => {
     await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
     await page.goto(path)
@@ -54,7 +54,7 @@ for (const path of ['/', '/#/lift/EL144', '/#/replay', '/#/scorecard', '/#/about
 
 test('nothing is cut off at 200% zoom', async ({ page }) => {
   await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
-  for (const [path, shows] of [['/#/lift/EL144', 'What usually happens'], ['/#/scorecard', 'Where it does not help']]) {
+  for (const [path, shows] of [['/#/lift/EL144', 'What usually happens'], ['/#/scorecard', 'Where it does not help'], ['/#/trip/153/180-240', 'How often these lifts break']]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { name: shows })).toBeVisible()
     await page.evaluate(() => {

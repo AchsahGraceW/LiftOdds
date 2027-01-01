@@ -6,6 +6,7 @@ For a wheelchair user that sign decides the whole trip, and it is typically off 
 
 - **Need it later?** PROBABLY BACK, MAYBE or PLAN ANOTHER WAY, by the time you need it.
 - **Need it now?** WAIT, GO or CLOSE CALL, with a "leave by" time.
+- **Going somewhere?** Check every lift at your stations, there and back, including work the MTA has booked but not started.
 
 Every answer shows the number of past outages behind it.
 
@@ -39,10 +40,10 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 4 | Step-free route engine | Level B engine and tests done; 383 of 398 lifts matched to a platform side. Level A (rider picks extra minutes) ships with the screens. The 20-route MTA planner check is in `data/route_check.md` and needs filling in by hand |
 | 5 | Wait-or-go decision | Done: `decide()`, safety rules and hand-written wording, all in the browser; the plan's three worked examples and every required property have tests |
 | 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). Applying the migration needs Docker (`aws amplifygen3 local run`) or a deploy |
-| 7 | Screens | Done: home, lift (now and later), replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
+| 7 | Screens | Done: home, check my trip (there and back, plus booked work), lift (now and later), replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
 | 8 | Public scorecard | Done: the test on real outages, then live forecasts written once before the result and scored against "trust the sign" and "overall average" |
 | 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
-| 10 | Testing and hardening | Done locally: 69 Python tests, 57 unit tests, 23 browser tests (every "break it" row, offline, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The 48-hour hands-off run starts after deploy |
+| 10 | Testing and hardening | Done locally: 69 Python tests, 68 unit tests, 25 browser tests (every "break it" row, offline, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The 48-hour hands-off run starts after deploy |
 | 11 | Submission | Article, video script and checklist in `docs/submission/`. `[[FILL]]` marks what still needs the live site, the bill or a real rider |
 
 ## Layout
