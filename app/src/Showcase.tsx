@@ -6,7 +6,7 @@ import { startOf } from './lib/model'
 import { duration, nyClock } from './lib/time'
 
 const SHOTS = [
-  { src: 'lift', to: `/replay/${DAY.id}`, title: 'One lift', text: 'The sign beside the real odds, for the hour you need it.', alt: 'The lift page. The sign promises 9:00 PM. Lift Odds gives an even chance by 4:58 PM and a 90% chance by 10:53 PM.' },
+  { src: 'lift', to: `/replay/${DAY.id}`, title: 'One lift', text: 'The sign beside the real odds, for the hour you need it.', alt: 'The lift page. The sign promises 9:00 PM. Lift Odds gives a 50-50 chance by 4:58 PM and a 9 in 10 chance by 10:53 PM.' },
   { src: 'trip', to: '/trip/153,167/180-240', title: 'A whole trip', text: 'Every lift at your stations, going and coming back.', alt: 'The trip page for 125 St to W 4 St, with one lift out and the answer Plan another way.' },
   { src: 'station', to: '/station/98', title: 'A station', text: 'How often its lifts break, and where else you could go.', alt: 'The station page for Flushing Av, with a chart of lift breakdowns in each of the last 24 months.' },
 ]
@@ -95,7 +95,7 @@ function RealDay() {
         />
       </div>
       <dl className="day-key">
-        <div><dt><i className="ours" />Lift Odds: even chance by</dt><dd>{clock(DAY.ours)}</dd></div>
+        <div><dt><i className="ours" />Lift Odds: 50-50 by</dt><dd>{clock(DAY.ours)}</dd></div>
         <div><dt><i className="sign" />The sign</dt><dd>{clock(DAY.sign)}</dd></div>
         <div><dt><i className="real" />It really came back</dt><dd>{back ? clock(DAY.back) : '?'}</dd></div>
       </dl>

@@ -29,7 +29,7 @@ export function Evidence() {
           It had learned only from outages before then.
         </p>
         <Bars
-          caption="Typical miss when a lift goes out: our even-chance time against the sign's time"
+          caption="Typical miss when a lift goes out: our 50-50 time against the sign's time"
           rows={[
             { name: 'The sign', value: test.typical_miss_min.sign, text: duration(test.typical_miss_min.sign) },
             { name: 'Lift Odds', value: test.typical_miss_min.liftodds, text: duration(test.typical_miss_min.liftodds), ours: true },

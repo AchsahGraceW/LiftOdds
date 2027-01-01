@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from './Icons'
-import { DataAge, ShareLink } from './Shared'
-import { type LiftRow, type LiveFile, type PlacesFile, liftLabel, loadPlaces } from './lib/data'
+import { DataAge, Lines, ShareLink } from './Shared'
+import { type LiftRow, type LiveFile, type LiveOutage, type OddsFile, type PlacesFile, liftLabel, loadPlaces } from './lib/data'
 import { STALE_AFTER_MIN } from './lib/decide'
+import type { Row } from './lib/model'
 import { go } from './lib/nav'
-import { type Station, type StationRecord, monthAt, nearby, ranking, recordOf, stationsOf } from './lib/places'
-import { nyDateTime, nyWhen } from './lib/time'
+import { type Station, type StationRecord, monthAt, nearby, offset, often, ranking, recordOf, stationsOf, steps } from './lib/places'
+import { useSaved } from './lib/saved'
+import { duration, nyDateTime, nyWhen } from './lib/time'
 import { EMPTY_TRIP, bookedAhead, tripPath } from './lib/trip'
+import { look } from './lib/verdict'
 
 interface Props {
   lifts: LiftRow[]
@@ -31,8 +34,15 @@ function outNow(live: LiveFile | null, now: Date): Set<string> | null {
 
 const monthName = (d: Date) => new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d)
 
-export function StationScreen({ id, lifts, live, now, liveError }: Props & { id: string }) {
+export function StationScreen({ id, line, lifts, live, odds, baseline, now, liveError }: Props & {
+  id: string
+  /** The train the rider picked, from the address. */
+  line: string | null
+  odds: OddsFile | null
+  baseline: Row[] | null
+}) {
   const places = usePlaces()
+  const [saved, toggleSaved] = useSaved()
   const all = useMemo(() => stationsOf(lifts), [lifts])
   const booked = useMemo(() => bookedAhead([id], lifts, live, now), [id, lifts, live, now])
   const station = all.get(id)
@@ -40,44 +50,61 @@ export function StationScreen({ id, lifts, live, now, liveError }: Props & { id:
   const file = places === 'missing' ? null : places
   const record = recordOf(file, id)
   const out = outNow(live, now)
-  const broken = out && station.lifts.filter((l) => out.has(l.id)).length
+  const train = line && station.lines.includes(line) ? line : null
+  const groups = steps(station.lifts, train)
+  const mine = groups.flatMap((g) => g.lifts)
+  const broken = out && mine.filter((l) => out.has(l.id)).length
+  const forTrain = train ? ` for the ${train}` : ''
+  const isSaved = saved.includes(id)
   return (
     <>
       <p className="crumb"><a href="/stations">← All stations</a></p>
       <h1>{station.name}</h1>
-      <p className="sub">{station.lines.join(' ')}{file?.stations[id]?.ada === 2 ? ' · Step-free in one direction only' : ''}</p>
+      <Lines of={station.lines} />
+      {file?.stations[id]?.ada === 2 && <p className="warn">Step-free in one direction only.</p>}
       <DataAge checked={live ? new Date(live.checked_at) : null} now={now} error={liveError} />
-
-      <section className={`verdict ${broken === null ? 'none' : broken ? 'unlikely' : 'rely'}`} aria-labelledby="st-head">
-        <Icon name={broken === null ? 'warn' : broken ? 'liftOut' : 'check'} size="xl" />
-        <p id="st-head" className="verdict-word">
-          {broken === null ? 'No answer' : broken ? `${broken} of ${station.lifts.length} out now` : 'No lift reported out'}
-        </p>
-        <p className="verdict-body">
-          {broken === null ? 'Our data is too old to say which lifts work.' : broken ? 'Open the lift below to see when it will probably be back.' : 'A lift can still break, so check again before you leave.'}
-        </p>
-      </section>
-
-      <ul className="lifts" aria-label="Lifts at this station">
-        {station.lifts.map((l) => (
-          <li key={l.id}>
-            <button className={out?.has(l.id) ? 'lift out' : 'lift'} onClick={() => go(`/lift/${l.id}`)}>
-              <Icon name={out?.has(l.id) ? 'liftOut' : 'lift'} />
-              <span className="lift-words">
-                <span className="lift-where">{liftLabel(l)}</span>
-                <span className="lift-meta">
-                  {out?.has(l.id) ? <strong>✕ Out now</strong> : out ? 'No reported outage' : 'Status unknown'} · {l.id}
-                  {l.h && !l.x ? ` · ${l.h[0]} breakdowns in 12 months` : ''}
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p>
+      <p className="row">
+        <button className="with-icon" aria-pressed={isSaved} onClick={() => toggleSaved(id)}>
+          <Icon name={isSaved ? 'starOn' : 'star'} size="s" />{isSaved ? 'Saved to home' : 'Save this station'}
+        </button>
         <button className="secondary" onClick={() => go(tripPath({ ...EMPTY_TRIP, stops: [id] }))}>
           <Icon name="trip" size="s" />Plan a trip from here
         </button>
+      </p>
+
+      {station.lines.length > 1 && (
+        <fieldset className="trains">
+          <legend>Which train do you need?</legend>
+          {[null, ...station.lines].map((x) => (
+            <button key={x ?? 'all'} aria-pressed={train === x} onClick={() => go(`/station/${id}${x ? `/${x}` : ''}`, { replace: true })}>{x ?? 'Any'}</button>
+          ))}
+        </fieldset>
+      )}
+
+      <section className={`verdict ${broken === null ? 'none' : broken ? 'unlikely' : 'rely'}`} aria-labelledby="st-head" aria-live="polite">
+        <Icon name={broken === null ? 'warn' : broken ? 'liftOut' : 'check'} size="xl" />
+        <p id="st-head" className="verdict-word">
+          {broken === null ? 'No answer' : broken ? `${broken} of ${mine.length} lifts out${forTrain}` : `No lift reported out${forTrain}`}
+        </p>
+        <p className="verdict-body">
+          {broken === null ? 'Our data is too old to say which lifts work.' : broken ? 'Check below if it is one you use, and when it will probably be back.' : 'A lift can still break, so check again before you leave.'}
+        </p>
+      </section>
+
+      <h2 className="section">The lifts{forTrain}, from street to train</h2>
+      <ol className="floors">
+        {groups.map((g) => (
+          <li key={g.title}>
+            <h3>{g.title}</h3>
+            <ul className="lifts">
+              {g.lifts.map((l) => <StationLift key={l.id} lift={l} outage={out ? (live?.out_now.find((o) => o.lift === l.id) ?? null) : undefined} odds={odds} baseline={baseline} now={now} />)}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      <p className="small">
+        {mine.some((l) => [l.a, l.b].includes('mezzanine')) && 'The mezzanine is the level between the street and the trains. '}
+        You may not need every lift listed.
       </p>
 
       {places === null ? <p role="status">Loading this station's record…</p> : record && file ? (
@@ -107,6 +134,30 @@ export function StationScreen({ id, lifts, live, now, liveError }: Props & { id:
   )
 }
 
+/** One lift on the station page. `outage` is undefined when the feed is too old to say. */
+function StationLift({ lift, outage, odds, baseline, now }: { lift: LiftRow; outage: LiveOutage | null | undefined; odds: OddsFile | null; baseline: Row[] | null; now: Date }) {
+  const l = outage && baseline ? look({ outage, odds, baseline, now }) : null
+  return (
+    <li>
+      <button className={outage ? 'lift out' : 'lift'} onClick={() => go(`/lift/${lift.id}`)}>
+        <Icon name={outage ? 'liftOut' : 'lift'} />
+        <span className="lift-words">
+          <span className="lift-where">{liftLabel(lift)}</span>
+          <Lines of={lift.l} />
+          <span className="lift-meta">{outage ? <strong>✕ Out now</strong> : outage === null ? '✓ No outage reported' : 'Status unknown'} · {lift.id}</span>
+          {outage && (
+            <span className="back">
+              {l?.half && <span><b>{nyWhen(l.half, now)}</b> 50-50 it is back</span>}
+              <span><b>{outage.promised ? nyWhen(new Date(outage.promised), now) : 'No time'}</b> the sign says</span>
+            </span>
+          )}
+          {lift.h && !lift.x && <span className="lift-meta">Breakdowns: {often(lift.h[0])}</span>}
+        </span>
+      </button>
+    </li>
+  )
+}
+
 function Record({ record, file, id }: { record: StationRecord; file: PlacesFile; id: string }) {
   const rank = useMemo(() => ranking(file), [file])
   const better = rank.filter((r) => r.record.perLift < record.perLift).length
@@ -117,8 +168,8 @@ function Record({ record, file, id }: { record: StationRecord; file: PlacesFile;
       <Icon name="wrench" size="l" />
       <h2>{share >= 50 ? `Its lifts break more often than at ${share}% of stations` : `Its lifts break less often than at ${100 - share}% of stations`}</h2>
       <dl className="stats">
-        <div><dt>breakdowns in 12 months</dt><dd>{record.breakdowns}</dd></div>
-        <div><dt>hours out per lift</dt><dd>{Math.round(record.hoursPerLift)}</dd></div>
+        <div><dt>breakdowns in 12 months, {often(record.breakdowns)}</dt><dd>{record.breakdowns}</dd></div>
+        <div><dt>each lift was out per week, on average</dt><dd>{duration(Math.round((record.hoursPerLift / 52) * 60))}</dd></div>
         <div><dt>times people were trapped</dt><dd>{record.trapped}</dd></div>
       </dl>
       <Months file={file} id={id} />
@@ -173,6 +224,41 @@ function Months({ file, id }: { file: PlacesFile; id: string }) {
   )
 }
 
+/** Plain words first, the numbers after. */
+function compare(there: number, here: number): string {
+  const word = there < here * 0.8 ? 'Breaks less often than here' : there > here * 1.25 ? 'Breaks more often than here' : 'Breaks about as often as here'
+  return `${word} (${Math.round(there)} against ${Math.round(here)} per lift in 12 months)`
+}
+
+/** Where the nearby stations are, north up, drawn to scale. The list below says the same in words. */
+function NearMap({ file, id, ids }: { file: PlacesFile; id: string; ids: string[] }) {
+  const here = file.stations[id].ll
+  const at = ids.map((x) => offset(here, file.stations[x].ll))
+  const far = Math.max(0.25, ...at.map((p) => Math.hypot(p.east, p.north)))
+  const R = 120
+  const ring = far > 0.5 ? 0.5 : 0.25
+  const k = R / far
+  return (
+    <svg className="near-map" viewBox="-160 -150 320 300" aria-hidden="true" focusable="false">
+      {Array.from({ length: Math.floor(far / ring) }, (_, i) => (i + 1) * ring).map((m) => (
+        <g key={m}>
+          <circle className="near-ring" r={m * k} />
+          <text className="near-text" x={4} y={m * k - 5}>{m} mi</text>
+        </g>
+      ))}
+      <path className="near-north" d="M-142 -112l8-22 8 22-8-6z" />
+      <text className="near-text" x={-138} y={-92}>N</text>
+      <rect className="near-here" x={-13} y={-13} width={26} height={26} rx={6} />
+      {at.map((p, i) => (
+        <g key={ids[i]} transform={`translate(${p.east * k} ${-p.north * k})`}>
+          <circle className="near-dot" r={16} />
+          <text className="near-number" y={6} textAnchor="middle">{i + 1}</text>
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 function Nearby({ file, id, all, out, mine }: { file: PlacesFile; id: string; all: Map<string, Station>; out: Set<string> | null; mine: StationRecord | null }) {
   const near = nearby(file, id).flatMap((n) => {
     const station = all.get(n.id)
@@ -183,24 +269,27 @@ function Nearby({ file, id, all, out, mine }: { file: PlacesFile; id: string; al
       <Icon name="map" size="l" />
       <h2>Other stations with lifts nearby</h2>
       {near.length === 0 ? <p>None within 1.5 miles.</p> : (
-        <ul className="near">
+        <>
+        <NearMap file={file} id={id} ids={near.map((n) => n.id)} />
+        <ol className="near">
           {near.map(({ station, miles, record }) => {
             const broken = out ? station.lifts.filter((l) => out.has(l.id)).length : null
             return (
               <li key={station.id}>
-                <a href={`/station/${station.id}`}>{station.name}</a> <span className="lift-meta">{station.lines.join(' ')}</span>
+                <a href={`/station/${station.id}`}>{station.name}</a> <Lines of={station.lines} />
                 <p>
-                  {miles.toFixed(1)} miles ·{' '}
+                  {miles.toFixed(1)} miles {offset(file.stations[id].ll, file.stations[station.id].ll).wind} ·{' '}
                   {broken === null ? 'status unknown' : broken ? <strong className="warn">✕ {broken} of {station.lifts.length} out now</strong> : 'none reported out'}
                   {file.stations[station.id].ada === 2 ? ' · one direction only' : ''}
                 </p>
                 <p className="lift-meta">
-                  {record ? `${Math.round(record.perLift)} breakdowns per lift in 12 months${mine ? `, here ${Math.round(mine.perLift)}` : ''}` : 'No breakdown record published'}
+                  {!record ? 'No breakdown record published' : !mine ? `${Math.round(record.perLift)} breakdowns per lift in 12 months` : compare(record.perLift, mine.perLift)}
                 </p>
               </li>
             )
           })}
-        </ul>
+        </ol>
+        </>
       )}
       <p className="small">Distance is a straight line, not a step-free route. Some stations without lifts also have ramps.</p>
     </section>
@@ -242,7 +331,7 @@ export function StationsScreen({ lifts, live, now }: Omit<Props, 'liveError'>) {
           const broken = out ? s.lifts.filter((l) => out.has(l.id)).length : 0
           return (
             <li key={id}>
-              <a href={`/station/${id}`}>{s.name}</a> <span className="lift-meta">{s.lines.join(' ')}</span>
+              <a href={`/station/${id}`}>{s.name}</a> <Lines of={s.lines} />
               {broken > 0 && <span className="tag">{broken} out now</span>}
               <span className="rank-bar"><span className="track"><span className="bar ours" style={{ width: `${(record.perLift / top) * 100}%` }} /></span><span className="bar-value">{record.perLift < 10 ? record.perLift.toFixed(1) : Math.round(record.perLift)}</span></span>
             </li>

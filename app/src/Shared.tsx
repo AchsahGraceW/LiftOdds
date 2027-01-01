@@ -15,6 +15,19 @@ export function DataAge({ checked, now, error }: { checked: Date | null; now: Da
   )
 }
 
+/** Train names as plain badges. Our own style: we do not use the MTA's route symbols. */
+export function Lines({ of }: { of: string[] }) {
+  return (
+    <span className="lines">
+      {of.map((x) => (
+        <span key={x}>
+          <b>{x}</b>{' '}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 export function ShareLink({ label = 'Share this answer' }: { label?: string }) {
   const [copied, setCopied] = useState(false)
   const url = location.href

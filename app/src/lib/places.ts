@@ -82,3 +82,38 @@ export function monthAt(first: string, i: number): Date {
   const [y, m] = first.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1 + i, 15))
 }
+
+/** The lifts for one train (or all), in the order a rider meets them coming in. This groups lifts by
+ *  the floors they join. It does not say which ones a rider must use: the map cannot always tell. */
+export function steps(lifts: LiftRow[], line: string | null): { title: string; lifts: LiftRow[] }[] {
+  const mine = line ? lifts.filter((l) => l.l.includes(line)) : lifts
+  const kinds = (l: LiftRow) => [l.a, l.b].map((x) => x?.split(':')[0])
+  const groups = [
+    { title: 'From the street', lifts: [] as LiftRow[] },
+    { title: 'To the trains', lifts: [] as LiftRow[] },
+    { title: 'Between levels', lifts: [] as LiftRow[] },
+  ]
+  for (const l of mine) {
+    const k = kinds(l)
+    const i = l.u || !l.a || !l.b ? 2 : k.includes('street') ? 0 : k.filter((x) => x === 'platform').length === 1 ? 1 : 2
+    groups[i].lifts.push(l)
+  }
+  return groups.filter((g) => g.lifts.length)
+}
+
+/** "about 3 a week": a yearly count in words a rider can feel. */
+export function often(perYear: number): string {
+  if (perYear >= 78) return `about ${Math.round(perYear / 52)} a week`
+  if (perYear >= 18) return `about ${Math.round(perYear / 12)} a month`
+  return `${perYear} in the year`
+}
+
+const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+
+/** East and north of `from`, in miles, and the compass word. */
+export function offset(from: [number, number], to: [number, number]): { east: number; north: number; wind: string } {
+  const north = (to[0] - from[0]) * 69.05
+  const east = (to[1] - from[1]) * 69.17 * Math.cos((from[0] * Math.PI) / 180)
+  const turn = (Math.atan2(east, north) * 180) / Math.PI
+  return { east, north, wind: WINDS[Math.round(((turn + 360) % 360) / 45) % 8] }
+}

@@ -4,7 +4,8 @@ import type { LiftRow, PlacesFile } from './data'
 import { DAY } from './day'
 import type { Row } from './model'
 import { knownAt, startOf } from './model'
-import { miles, monthAt, nearby, ranking, recordOf, stationsOf } from './places'
+import { miles, monthAt, nearby, offset, often, ranking, recordOf, stationsOf, steps } from './places'
+import { toggled } from './saved'
 import { nyClock } from './time'
 import { look } from './verdict'
 
@@ -40,6 +41,29 @@ describe('station records', () => {
     const ids = [...stationsOf(load<{ lifts: LiftRow[] }>('stations.json').lifts).keys()]
     expect(ids.filter((id) => !real.stations[id])).toEqual([])
     expect(Object.values(real.stations).every((s) => !s.b || (s.b.length === 24 && s.o?.length === 24))).toBe(true)
+  })
+})
+
+describe('the station page', () => {
+  const lifts = load<{ lifts: LiftRow[] }>('stations.json').lifts
+  const at = (c: string, line: string | null) => steps(lifts.filter((l) => l.c === c), line).map((g) => [g.title, g.lifts.map((l) => l.id)])
+  it('orders lifts from the street to the train', () => {
+    expect(at('153', null)).toEqual([['From the street', ['EL142']], ['To the trains', ['EL143', 'EL144']]])
+  })
+  it('a train shows only its own lifts, and every lift is shown for "Any"', () => {
+    expect(at('611', 'A').flatMap((g) => g[1])).toEqual(['EL288X', 'EL289X', 'EL291X', 'EL290X'])
+    for (const [id, s] of stationsOf(lifts)) expect(at(id, null).flatMap((g) => g[1]).length).toBe(s.lifts.length)
+  })
+  it('says how often in everyday words', () => {
+    expect([often(155), often(30), often(7)]).toEqual(['about 3 a week', 'about 3 a month', '7 in the year'])
+  })
+  it('knows which way a nearby station is', () => {
+    expect(offset([40.75, -73.99], [40.76, -73.99]).wind).toBe('north')
+    expect(offset([40.75, -73.99], [40.75, -74.01]).wind).toBe('west')
+  })
+  it('keeps the newest six saved stations', () => {
+    expect(toggled(['a', 'b'], 'a')).toEqual(['b'])
+    expect(toggled(['1', '2', '3', '4', '5', '6'], '7')).toEqual(['7', '1', '2', '3', '4', '5'])
   })
 })
 

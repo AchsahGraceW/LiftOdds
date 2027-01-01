@@ -7,12 +7,14 @@ import {
 import { STALE_AFTER_MIN } from './lib/decide'
 import { type Row, type Source, knownAt, startOf } from './lib/model'
 import { go, listen } from './lib/nav'
+import { stationsOf } from './lib/places'
+import { useSaved } from './lib/saved'
 import { duration, nyDateTime, nyWhen } from './lib/time'
 import { type Look, RELY_AT, buildPlan, buildVerdict, look } from './lib/verdict'
 import { type Trip, EMPTY_TRIP, parseTrip, tripPath } from './lib/trip'
 import { Icon, type IconName, LiftScene } from './Icons'
 import { LiftHistory, Scorecard } from './Scorecard'
-import { DataAge, ShareLink } from './Shared'
+import { DataAge, Lines, ShareLink } from './Shared'
 import { Showcase } from './Showcase'
 import { StationScreen, StationsScreen } from './Station'
 import { TripScreen } from './Trip'
@@ -32,14 +34,14 @@ const POSITIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'platform', label: 'Platform', icon: 'platform' },
 ]
 
-type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip } | { name: 'station'; id: string } | { name: 'stations' }
+type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip } | { name: 'station'; id: string; line: string | null } | { name: 'stations' }
 
 function readPath(): View {
   const [kind, id, flag, more] = decodeURI(location.pathname).slice(1).split('/')
   if (kind === 'trip') return { name: 'trip', trip: parseTrip(id, flag, more) }
   if (kind === 'replay' || flag === 'replay') return { name: 'replay', id: (kind === 'replay' && id) || null }
   if (kind === 'lift' && id) return { name: 'lift', liftId: id }
-  if (kind === 'station' && id) return { name: 'station', id }
+  if (kind === 'station' && id) return { name: 'station', id, line: flag || null }
   if (kind === 'stations') return { name: 'stations' }
   if (kind === 'about') return { name: 'about' }
   if (kind === 'scorecard') return { name: 'scorecard' }
@@ -87,7 +89,7 @@ export default function App() {
   }, [refresh])
 
   // Past outages are only needed once a lift is open, so the home page stays small.
-  const needsBaseline = view.name === 'lift' || view.name === 'replay' || view.name === 'trip'
+  const needsBaseline = view.name === 'lift' || view.name === 'replay' || view.name === 'trip' || view.name === 'station'
   useEffect(() => {
     if (needsBaseline && !baseline) loadBaseline().then((b) => setBaseline(b.rows), () => setBaseline([]))
   }, [needsBaseline, baseline])
@@ -115,7 +117,7 @@ export default function App() {
         ) : view.name === 'lift' ? (
           <LiftScreen key={view.liftId} liftId={view.liftId} stations={stations} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
         ) : view.name === 'station' ? (
-          <StationScreen key={view.id} id={view.id} lifts={lifts} live={live} now={now} liveError={liveError} />
+          <StationScreen key={view.id} id={view.id} line={view.line} lifts={lifts} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
         ) : view.name === 'stations' ? (
           <StationsScreen lifts={lifts} live={live} now={now} />
         ) : view.name === 'trip' ? (
@@ -167,26 +169,19 @@ function Home(props: {
     }
   })
   const outNow = useMemo(() => new Map((live?.out_now ?? []).map((o) => [o.lift, o])), [live])
-  const byStation = useMemo(() => {
-    const m = new Map<string, LiftRow[]>()
-    for (const l of allLifts(stations, live)) {
-      const key = `${l.s}|${l.c}`
-      m.set(key, [...(m.get(key) ?? []), l])
-    }
-    return m
-  }, [stations, live])
+  const all = useMemo(() => [...stationsOf(allLifts(stations, live)).values()], [stations, live])
+  const [saved] = useSaved()
 
   const [showAll, setShowAll] = useState(false)
-  const query = q.trim().toLowerCase()
-  const found = [...byStation.entries()]
-    .filter(([key]) => !query || key.toLowerCase().includes(query))
-    .map(([key, lifts]) => ({ key, name: key.split('|')[0], lifts, out: lifts.filter((l) => outNow.has(l.id)).length }))
-    // Before a search: only what is broken now.
-    .filter((g) => query || g.out)
-    .map((g) => (query ? g : { ...g, lifts: g.lifts.filter((l) => outNow.has(l.id)) }))
-    .sort((a, b) => b.out - a.out || a.name.localeCompare(b.name))
-    .slice(0, 40)
-  const groups = query || showAll ? found : found.slice(0, 6)
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const query = words.length > 0
+  const card = (s: (typeof all)[number]) => ({ ...s, out: s.lifts.filter((l) => outNow.has(l.id)) })
+  const found = all
+    .filter((s) => (query ? words.every((w) => s.name.toLowerCase().includes(w)) : s.lifts.some((l) => outNow.has(l.id))))
+    .map(card)
+    .sort((a, b) => b.out.length - a.out.length || a.name.localeCompare(b.name))
+  const groups = showAll ? found : found.slice(0, query ? 12 : 6)
+  const mine = saved.flatMap((id) => all.filter((s) => s.id === id)).map(card)
 
   const checked = live ? new Date(live.checked_at) : null
   const stale = !checked || (now.getTime() - checked.getTime()) / 60000 > STALE_AFTER_MIN
@@ -243,49 +238,65 @@ function Home(props: {
         </div>
         <LiftScene />
       </section>
+      {!query && mine.length > 0 && (
+        <section className="mine" aria-labelledby="mine">
+          <h2 id="mine">My stations</h2>
+          <ul className="stations">{mine.map((s) => <StationCard key={s.id} {...s} stale={stale} />)}</ul>
+        </section>
+      )}
       {!query && tiles}
-      {!query && (
-        <p className="hint">
-          {outNow.size > 0 && !stale
+      <p className="hint" role="status">
+        {query
+          ? found.length
+            ? `${found.length} station${found.length === 1 ? '' : 's'} found. Open one to see all its lifts.`
+            : 'No station with a lift matches. We only list stations with lifts, so a missing one may have stairs only.'
+          : outNow.size > 0 && !stale
             ? `${outNow.size} step-free lift${outNow.size === 1 ? ' is' : 's are'} out right now.`
             : 'Search for your station.'}
-        </p>
-      )}
-      <ul className="stations">
-        {groups.map((g) => (
-          <li key={g.key}>
-            <h2>
-              {g.lifts[0].c.startsWith('new:') ? g.name : <a href={`/station/${g.lifts[0].c}`}>{g.name}</a>} {g.out > 0 && <span className="tag">{g.out} out now</span>}
-            </h2>
-            <ul className="lifts">
-              {g.lifts.map((l) => {
-                const o = outNow.get(l.id)
-                return (
-                  <li key={l.id}>
-                    <button className={o ? 'lift out' : 'lift'} onClick={() => go(`/lift/${l.id}`)}>
-                      <Icon name={o ? 'liftOut' : 'lift'} />
-                      <span className="lift-words">
-                        <span className="lift-where">{liftLabel(l)}</span>
-                        <span className="lift-meta">
-                          {o ? <strong>✕ Out now</strong> : 'No reported outage'} · {l.l.join(' ')} · {l.id}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      </p>
+      <ul className="stations">{groups.map((s) => <StationCard key={s.id} {...s} stale={stale} />)}</ul>
       {groups.length < found.length && (
         <p>
-          <button onClick={() => setShowAll(true)}>Show all {found.length} stations with a lift out</button>
+          <button onClick={() => setShowAll(true)}>{query ? `Show all ${found.length} stations` : `Show all ${found.length} stations with a lift out`}</button>
         </p>
       )}
       {query && tiles}
       <Showcase />
     </>
+  )
+}
+
+/** One station: its status, then only the lifts that are out. The station page lists the rest. */
+function StationCard({ id, name, lines, lifts, out, stale }: { id: string; name: string; lines: string[]; lifts: LiftRow[]; out: LiftRow[]; stale: boolean }) {
+  const words = (
+    <>
+      <Icon name="station" />
+      <span className="lift-words">
+        <span className="lift-where">{name}</span>
+        <Lines of={lines} />
+        <span className="lift-meta">
+          {stale ? 'Status unknown' : out.length ? <strong>✕ {out.length} of {lifts.length} lift{lifts.length === 1 ? '' : 's'} out now</strong> : `✓ No outage reported, ${lifts.length} lift${lifts.length === 1 ? '' : 's'}`}
+        </span>
+      </span>
+    </>
+  )
+  return (
+    <li className="station-card">
+      {id.startsWith('new:') ? <div className="lift flat">{words}</div> : <a className="lift" href={`/station/${id}`}>{words}</a>}
+      <ul className="lifts">
+        {out.map((l) => (
+          <li key={l.id}>
+            <button className="lift out" onClick={() => go(`/lift/${l.id}`)}>
+              <Icon name="liftOut" />
+              <span className="lift-words">
+                <span className="lift-where">{liftLabel(l)}</span>
+                <span className="lift-meta"><strong>✕ Out now</strong> · When will it be back?</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </li>
   )
 }
 
@@ -336,7 +347,7 @@ function LiftScreen(props: {
         {lift.s}: {liftLabel(lift)}
       </h1>
       <p className="sub">
-        {lift.l.join(' ')} · lift {lift.id}
+        <Lines of={lift.l} /> lift {lift.id}
         {lift.x ? ' · not run by NYC Transit' : ''}
       </p>
       {!replay && <DataAge checked={checked} now={now} error={props.liveError} />}
@@ -566,12 +577,12 @@ function Estimate({ look: l, now, checked }: { look: Look; now: Date; checked: D
       <h3>What usually happens</h3>
       <div className="times">
         <p className="time ours">
-          <span>Even chance it is back by</span>
+          <span>50-50 chance it is back by</span>
           <strong>{nyWhen(l.half, now)}</strong>
         </p>
         {l.most && (
           <p className="time ours">
-            <span>{Math.round(RELY_AT * 100)}% chance it is back by</span>
+            <span>{Math.round(RELY_AT * 10)} in 10 chance it is back by</span>
             <strong>{nyWhen(l.most, now)}</strong>
           </p>
         )}

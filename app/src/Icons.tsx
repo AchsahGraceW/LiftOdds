@@ -133,6 +133,8 @@ const SHAPES = {
       <rect x="22" y="32" width="20" height="26" rx="3" fill="currentColor" />
     </>
   ),
+  star: <path d="M32 5l8 18 19 2-14 13 4 19-17-10-17 10 4-19L5 25l19-2z" fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" />,
+  starOn: <path d="M32 5l8 18 19 2-14 13 4 19-17-10-17 10 4-19L5 25l19-2z" fill="currentColor" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" />,
   play: <path d="M18 10l34 22-34 22z" fill="currentColor" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" />,
   plus: <path {...line} strokeWidth={8} d="M32 12v40M12 32h40" />,
   remove: <path {...line} strokeWidth={7} d="M16 16l32 32M48 16L16 48" />,

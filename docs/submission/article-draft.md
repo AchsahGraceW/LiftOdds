@@ -17,12 +17,14 @@ That is normal. In the 12 months to November 2026, 369 New York City Transit lif
 
 [[FILL: screenshot. Use one from docs/screenshots: all show real data. Home, trip and verdict used the MTA feed recorded on 1 January 2027. Or take one from the live site]]
 
-You pick your station and the lift by where it goes ("Mezzanine to Uptown platform"). Beside the sign's time, Lift Odds shows two of its own: when there is an even chance the lift is back, and when there is a 90% chance. Then it asks one question: **when do you need this lift?**
+You pick your station and the lift by where it goes ("Mezzanine to Uptown platform"). Beside the sign's time, Lift Odds shows two of its own: when there is a 50-50 chance the lift is back, and when there is a 9 in 10 chance. Then it asks one question: **when do you need this lift?**
 
 - **Now:** it compares waiting with your other way and says WAIT, GO or CLOSE CALL, with a "leave by" time.
 - **Later today or tomorrow:** it says PROBABLY BACK, MAYBE, or PLAN ANOTHER WAY, with the count behind it ("35 of 50 similar lifts were").
 
 A trip uses more than one lift, and you also have to get home. **Check my trip** looks at every lift at your stations, for the way there and the way back, and lists the closures the MTA has already booked. It does not plan a route: our lift map cannot always tell which platform a lift serves in a big station, and a wrong step-free route can strand someone.
+
+A **station page** asks which train you need, then lists its lifts from the street to the platform, with the sign's time and our 50-50 time beside any that is out.
 
 **Find a reliable station** uses the MTA's own monthly figures. At Flushing Av the three lifts broke down 155 times in the 12 months to November 2026, up from 86 the year before, and people were trapped 84 times. A rider can see that before choosing where to get off, next to the closest other stations with lifts.
 

@@ -1189,6 +1189,231 @@ summary {
   margin-top: 0.3rem;
 }
 
+/* ---------- Line badges, saved stations, the way from street to train ---------- */
+
+.lines {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.25rem 0;
+  vertical-align: middle;
+}
+
+.lines b {
+  display: inline-block;
+  min-width: 1.75rem;
+  padding: 0.05rem 0.4rem;
+  border: 2px solid currentColor;
+  border-radius: 7px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+a.lift,
+.lift.flat {
+  background: var(--card);
+  border: 2px solid var(--line);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+a.lift:hover {
+  border-color: var(--fg);
+}
+
+a.lift .icon,
+.lift.flat .icon {
+  color: var(--fg);
+}
+
+.lift .lines,
+.lift-words > .lift-meta {
+  display: flex;
+}
+
+.lift-words > .lift-meta {
+  display: block;
+}
+
+.lift-meta strong {
+  color: var(--bad);
+}
+
+.station-card .lifts {
+  margin-left: 1.25rem;
+  padding-left: 1rem;
+  border-left: 4px solid var(--line);
+}
+
+.station-card .lifts:empty {
+  display: none;
+}
+
+.mine {
+  margin: 2rem 0;
+}
+
+.mine h2,
+h2.section {
+  font-size: clamp(1.7rem, 5vw, 2.3rem);
+}
+
+h2.section {
+  margin-top: 2.5rem;
+}
+
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.with-icon[aria-pressed='true'],
+.trains button[aria-pressed='true'] {
+  background: var(--sign);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.trains {
+  border: 0;
+  padding: 0;
+  margin: 1.75rem 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.trains legend {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.7rem;
+  padding: 0;
+}
+
+.trains button {
+  min-width: 64px;
+  min-height: 64px;
+  font-size: 1.5rem;
+  font-weight: 750;
+}
+
+.trains button[aria-pressed='true'] {
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 0.2em;
+}
+
+/* Steps joined by one line, like the lift shaft itself. */
+.floors {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  counter-reset: floor;
+}
+
+.floors > li {
+  position: relative;
+  counter-increment: floor;
+  padding: 0 0 1.25rem 3.4rem;
+}
+
+.floors > li::before {
+  content: counter(floor);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 10px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 2.5rem;
+  text-align: center;
+}
+
+.floors > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 1.1rem;
+  top: 2.9rem;
+  bottom: 0.4rem;
+  border-left: 5px solid var(--line);
+}
+
+.floors h3 {
+  font-size: 1.35rem;
+  line-height: 2.5rem;
+  margin: 0;
+}
+
+.back {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0;
+  font-weight: 400;
+}
+
+.back b {
+  display: block;
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+
+.near-map {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  margin: 0.5rem auto 1rem;
+  background: var(--bg);
+  border-radius: 14px;
+}
+
+.near-ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.near-text {
+  fill: var(--muted);
+  font-size: 13px;
+}
+
+.near-north,
+.near-here {
+  fill: var(--fg);
+}
+
+.near-dot {
+  fill: var(--sign);
+  stroke: #111;
+  stroke-width: 3;
+}
+
+.near-number {
+  fill: #111;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+ol.near {
+  list-style: decimal;
+  padding-left: 1.6rem;
+}
+
+ol.near li::marker {
+  font-weight: 800;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

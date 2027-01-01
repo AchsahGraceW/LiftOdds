@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, type IconName } from './Icons'
-import { DataAge, ShareLink } from './Shared'
+import { DataAge, Lines, ShareLink } from './Shared'
 import { type LiftRow, type LiveFile, type OddsFile, liftLabel, saveCache } from './lib/data'
 import type { Row } from './lib/model'
 import { go } from './lib/nav'
 import { type Station, stationsOf } from './lib/places'
+import { loadSaved } from './lib/saved'
 import { nyDateTime, nyWhen } from './lib/time'
 import { type Leg, type Trip, type TripView, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripPath } from './lib/trip'
 
@@ -44,6 +45,7 @@ export function TripScreen(props: {
   // replace, not push: the Back button should leave the page, not undo each tap.
   const change = (t: Partial<Trip>) => go(tripPath({ ...trip, ...t }), { replace: true })
 
+  const quick = loadSaved().flatMap((id) => (trip.stops.includes(id) ? [] : (stops.get(id) ?? [])))
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const found = words.length
     ? [...stops.values()].filter((s) => !trip.stops.includes(s.id) && words.every((w) => s.name.toLowerCase().includes(w))).slice(0, 8)
@@ -65,7 +67,7 @@ export function TripScreen(props: {
               <Icon name="platform" />
               <span className="lift-words">
                 <span className="lift-where">{s.name}</span>
-                <span className="lift-meta">{s.lines.join(' ')}</span>
+                <Lines of={s.lines} />
               </span>
               <button aria-label={`Remove ${s.name}`} onClick={() => { change({ stops: trip.stops.filter((c) => c !== s.id) }); search.current?.focus() }}>
                 <Icon name="remove" size="s" />
@@ -84,6 +86,12 @@ export function TripScreen(props: {
           {words.length > 0 && found.length === 0 && (
             <p role="status">No station with a lift matches. Our map only has stations with lifts, so a missing one may have stairs only.</p>
           )}
+          {!words.length && quick.length > 0 && (
+            <p className="row">
+              <span>My stations:</span>
+              {quick.map((s) => <button key={s.id} onClick={() => change({ stops: [...trip.stops, s.id] })}>+ {s.name}</button>)}
+            </p>
+          )}
           <ul className="lifts" aria-label="Matching stations">
             {found.map((s) => (
               <li key={s.id}>
@@ -91,7 +99,7 @@ export function TripScreen(props: {
                   <Icon name="plus" />
                   <span className="lift-words">
                     <span className="lift-where">Add {s.name}</span>{' '}
-                    <span className="lift-meta">{s.lines.join(' ')}</span>
+                    <Lines of={s.lines} />
                   </span>
                 </button>
               </li>
@@ -202,7 +210,7 @@ function TroubleCard({ t, now, toggle }: { t: Trouble; now: Date; toggle: () => 
         {t.lift.s}: {liftLabel(t.lift)}
       </h2>
       <p className="lift-meta">
-        {t.lift.l.join(' ')} · {t.lift.id} · {t.outage ? <strong>✕ Out now</strong> : 'Working now'}
+        <Lines of={t.lift.l} /> {t.lift.id} · {t.outage ? <strong>✕ Out now</strong> : 'Working now'}
         {t.outage?.promised ? `, sign says back ${nyWhen(new Date(t.outage.promised), now)}` : ''}
       </p>
       {!t.skipped && (

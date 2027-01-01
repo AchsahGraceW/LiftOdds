@@ -67,7 +67,7 @@ test('without our own odds, the 2018 recording answers and says so', async ({ pa
 
 test('need it later: a chance by a clock time, beside what the sign says', async ({ page }) => {
   await page.goto('/lift/EL144')
-  await expect(page.getByText(/Even chance it is back by/)).toBeVisible()
+  await expect(page.getByText(/50-50 chance it is back by/)).toBeVisible()
   await page.getByRole('button', { name: 'In 3 hours' }).click()
   await expect(page.locator('#plan-head')).toContainText('MAYBE. Have another way ready')
   await expect(page.getByText(/70% chance it is back by .* 35 of 50 similar lifts were/)).toBeVisible()
@@ -128,7 +128,27 @@ test('find a reliable station, read its record, and go to one nearby', async ({ 
   await page.locator('.near a').first().click()
   await expect(page).not.toHaveURL('/station/98')
   await page.goto('/station/153')
-  await expect(page.locator('#st-head')).toContainText('1 of 3 out now')
+  await expect(page.locator('#st-head')).toContainText('1 of 3 lifts out')
+})
+
+test('station page: pick a train, see when the lift is back, and save the station', async ({ page }) => {
+  await page.goto('/station/153')
+  await page.getByRole('button', { name: 'A', exact: true }).click()
+  await expect(page).toHaveURL('/station/153/A')
+  await expect(page.locator('#st-head')).toContainText('1 of 3 lifts out for the A')
+  await expect(page.getByRole('button', { name: /Mezzanine to Uptown platform.*50-50 it is back.*the sign says/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Save this station' }).click()
+  await page.getByRole('link', { name: 'Lift Odds' }).click()
+  await expect(page.getByRole('heading', { name: 'My stations' })).toBeVisible()
+  await page.reload()
+  await page.locator('.mine').getByRole('link', { name: /125 St.*1 of 3 lifts out now/ }).click()
+  await expect(page.getByRole('button', { name: 'Saved to home' })).toBeVisible()
+})
+
+test('a search that finds nothing says why', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('searchbox').fill('zzzz')
+  await expect(page.getByText(/may have stairs only/)).toBeVisible()
 })
 
 test('old data gives no station status, and no record is never shown as perfect', async ({ page }) => {
@@ -179,7 +199,7 @@ test('replay is labelled as not live', async ({ page }) => {
 
 test('replay hides the result until asked, then shows when the lift really came back', async ({ page }) => {
   await page.goto(`/replay/${REPLAY}`)
-  await expect(page.getByText(/Even chance it is back by/)).toBeVisible()
+  await expect(page.getByText(/50-50 chance it is back by/)).toBeVisible()
   await expect(page.getByText(/It came back/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Show what really happened' }).click()
   await expect(page.getByText(/It came back .* after you got there/)).toBeVisible()
