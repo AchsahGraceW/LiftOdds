@@ -45,28 +45,28 @@ test('pick a station, get a verdict, open the reason', async ({ page }) => {
 })
 
 test('+20 min is a close call: waiting saves under 5 minutes', async ({ page }) => {
-  await page.goto('/#/lift/EL144')
+  await page.goto('/lift/EL144')
   await page.getByRole('button', { name: '+20 min' }).click()
   await expect(page.locator('#verdict-head')).toContainText('CLOSE CALL')
 })
 
 test('stale data gives no verdict', async ({ page }) => {
   await page.route('**/data/live.json', (r) => r.fulfill({ json: { ...live, checked_at: new Date(NOW - 12 * 60_000).toISOString() } }))
-  await page.goto('/#/lift/EL144')
+  await page.goto('/lift/EL144')
   await page.getByRole('button', { name: '+20 min' }).click()
   await expect(page.locator('#verdict-head')).toContainText('No verdict')
 })
 
 test('without our own odds, the 2018 recording answers and says so', async ({ page }) => {
   await page.route('**/data/odds.json', (r) => r.fulfill({ status: 404, body: '' }))
-  await page.goto('/#/lift/EL144')
+  await page.goto('/lift/EL144')
   await page.getByRole('button', { name: '+20 min' }).click()
   await expect(page.locator('#verdict-head')).toContainText('GO')
   await expect(page.getByText(/50 most similar outages recorded in 2018/).first()).toBeVisible()
 })
 
 test('need it later: a chance by a clock time, beside what the sign says', async ({ page }) => {
-  await page.goto('/#/lift/EL144')
+  await page.goto('/lift/EL144')
   await expect(page.getByText(/Even chance it is back by/)).toBeVisible()
   await page.getByRole('button', { name: 'In 3 hours' }).click()
   await expect(page.locator('#plan-head')).toContainText('MAYBE. Have another way ready')
@@ -95,10 +95,29 @@ test('check a trip there and back, and say which lift you do not use', async ({ 
   await expect(page.locator('#trip-head')).toContainText('No lift reported out')
 })
 
+test('clean addresses: links, Back, reload and old # links', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'How it works' }).click()
+  await expect(page).toHaveURL('/about')
+  await page.getByRole('link', { name: 'Scorecard', exact: true }).click()
+  await expect(page).toHaveURL('/scorecard')
+  await page.goBack()
+  await expect(page).toHaveURL('/about')
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { name: 'My lift is out' })).toBeVisible()
+  await page.goto('/#/lift/EL144')
+  await expect(page).toHaveURL('/lift/EL144')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /125 St/ })).toBeVisible()
+  await page.getByRole('link', { name: 'Lift Odds' }).click()
+  await expect(page).toHaveURL('/')
+})
+
 test('missing odds and history shows the MTA promise only', async ({ page }) => {
   await page.route('**/data/odds.json', (r) => r.fulfill({ status: 404, body: '' }))
   await page.route('**/data/baseline.json', (r) => r.fulfill({ status: 404, body: '' }))
-  await page.goto('/#/lift/EL144')
+  await page.goto('/lift/EL144')
   await page.getByRole('button', { name: '+20 min' }).click()
   await expect(page.getByText(/MTA promise only/)).toBeVisible()
 })
@@ -114,11 +133,11 @@ test('replay is labelled as not live', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Replay a real outage' }).click()
   await expect(page.getByText(/Replay, not live/)).toBeVisible()
-  await expect(page).toHaveURL(/#\/replay\/EL\d+X?@2018/)
+  await expect(page).toHaveURL(/4173\/replay\/EL\d+X?@2018/)
 })
 
 test('replay hides the result until asked, then shows when the lift really came back', async ({ page }) => {
-  await page.goto(`/#/replay/${REPLAY}`)
+  await page.goto(`/replay/${REPLAY}`)
   await expect(page.getByText(/Even chance it is back by/)).toBeVisible()
   await expect(page.getByText(/It came back/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Show what really happened' }).click()
@@ -128,7 +147,7 @@ test('replay hides the result until asked, then shows when the lift really came 
 })
 
 test('the scorecard shows the test on real outages, with a table behind the chart', async ({ page }) => {
-  await page.goto('/#/scorecard')
+  await page.goto('/scorecard')
   await expect(page.getByRole('heading', { name: 'The sign is usually hours out' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Where it does not help' })).toBeVisible()
   await page.getByText('Show as a table').click()
@@ -137,7 +156,7 @@ test('the scorecard shows the test on real outages, with a table behind the char
 })
 
 test('works by keyboard alone', async ({ page }) => {
-  await page.goto('/#/lift/EL144')
+  await page.goto('/lift/EL144')
   const platform = page.getByRole('button', { name: 'Platform' })
   await platform.focus()
   await page.keyboard.press('Enter')
@@ -149,7 +168,7 @@ test('works by keyboard alone', async ({ page }) => {
 
 test('scorecard with no checked forecasts says so instead of inventing numbers', async ({ page }) => {
   await page.route('**/data/scorecard.json', (r) => r.fulfill({ status: 404, body: '' }))
-  await page.goto('/#/scorecard')
+  await page.goto('/scorecard')
   await expect(page.getByText('No forecasts have been checked yet.')).toBeVisible()
 })
 
@@ -165,7 +184,7 @@ test('scorecard shows misses and the honest comparison', async ({ page }) => {
       },
     }),
   )
-  await page.goto('/#/scorecard')
+  await page.goto('/scorecard')
   await expect(page.getByText(/When we said about 72%, it happened 66% of the time \(20 forecasts\)/)).toBeVisible()
   await expect(page.getByText(/does not beat both simpler methods yet/)).toBeVisible()
   await expect(page.getByText(/It was not\./)).toBeVisible()

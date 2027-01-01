@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LiftRow, LiveFile, LiveOutage } from './data'
 import type { Row } from './model'
-import { type Trip, bookedAhead, breakdowns, checkTrip, parseTrip, tripHash } from './trip'
+import { type Trip, bookedAhead, breakdowns, checkTrip, parseTrip, tripPath } from './trip'
 
 const now = new Date('2027-01-04T15:00:00Z')
 const inMin = (m: number) => new Date(now.getTime() + m * 60000).toISOString()
@@ -57,9 +57,12 @@ describe('checkTrip', () => {
 describe('the trip link', () => {
   it('survives a round trip', () => {
     for (const t of [trip({}), trip({ stayMin: 240, skip: ['EL1', 'EL2'] }), trip({ stops: ['A'], goInMin: 0 })]) {
-      const [, , stops, times, skip] = tripHash(t).split('/')
+      const [, , stops, times, skip] = tripPath(t).split('/')
       expect(parseTrip(stops, times, skip)).toEqual(t)
     }
+  })
+  it('with no stations is just /trip', () => {
+    expect(tripPath(trip({ stops: [] }))).toBe('/trip')
   })
   it('ignores nonsense', () => {
     expect(parseTrip('A,A,B,C,D,E', '7-9')).toEqual({ stops: ['A', 'B', 'C', 'D'], goInMin: 0, stayMin: null, skip: [] })

@@ -3,8 +3,9 @@ import { Icon, type IconName } from './Icons'
 import { DataAge, ShareLink } from './Shared'
 import { type LiftRow, type LiveFile, type OddsFile, liftLabel, saveCache } from './lib/data'
 import type { Row } from './lib/model'
+import { go } from './lib/nav'
 import { nyDateTime, nyWhen } from './lib/time'
-import { type Leg, type Trip, type TripView, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripHash } from './lib/trip'
+import { type Leg, type Trip, type TripView, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripPath } from './lib/trip'
 
 const GO: { min: number; label: string; icon: IconName }[] = [
   { min: 0, label: 'Now', icon: 'now' },
@@ -59,7 +60,7 @@ export function TripScreen(props: {
   }, [trip])
 
   // replace, not push: the Back button should leave the page, not undo each tap.
-  const change = (t: Partial<Trip>) => location.replace(`#${tripHash({ ...trip, ...t })}`)
+  const change = (t: Partial<Trip>) => go(tripPath({ ...trip, ...t }), { replace: true })
 
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const found = words.length
@@ -69,7 +70,7 @@ export function TripScreen(props: {
   return (
     <>
       <p className="crumb">
-        <a href="#/">← Stations</a>
+        <a href="/">← Stations</a>
       </p>
       <h1>Check my trip</h1>
       <p>One broken lift can end a trip, or stop you getting home. Add the stations where you get on, change and get off.</p>
@@ -232,7 +233,7 @@ function TroubleCard({ t, now, toggle }: { t: Trouble; now: Date; toggle: () => 
         </ul>
       )}
       <p className="row">
-        <a href={`#/lift/${t.lift.id}`} aria-label={`The other way around ${t.lift.id}`}>See the other way</a>
+        <a href={`/lift/${t.lift.id}`} aria-label={`The other way around ${t.lift.id}`}>See the other way</a>
         <button aria-pressed={t.skipped} onClick={toggle}>
           {t.skipped ? '✓ ' : ''}I don't use this lift<span className="sr-only"> {t.lift.id}</span>
         </button>

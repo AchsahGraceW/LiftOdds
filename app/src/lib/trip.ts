@@ -27,7 +27,8 @@ export interface Trip {
 export const EMPTY_TRIP: Trip = { stops: [], goInMin: 0, stayMin: null, skip: [] }
 
 /** The whole trip lives in the link, so it can be shared and nothing is sent to us. */
-export function tripHash(t: Trip): string {
+export function tripPath(t: Trip): string {
+  if (!t.stops.length) return '/trip'
   return `/trip/${t.stops.join(',')}/${t.goInMin}-${t.stayMin ?? 0}/${t.skip.join(',')}`.replace(/\/$/, '')
 }
 

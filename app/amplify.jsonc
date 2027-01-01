@@ -1,0 +1,5 @@
+{
+  "name": "lift-odds",
+  // Pages like /lift/EL144 exist only in the browser. Without this, opening or refreshing one is a 404.
+  "spa_fallback": "/index.html"
+}

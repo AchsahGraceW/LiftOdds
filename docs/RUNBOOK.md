@@ -71,6 +71,8 @@ aws amplifygen3 deploy              # preview
 aws amplifygen3 deploy -e production
 ```
 
+After each deploy, open `<site>/lift/EL144` directly and refresh it. If it is a 404, check `spa_fallback` in `app/amplify.jsonc`.
+
 Set `VITE_DATA_URL` to the `PublicDataUrl` so the site reads live files from CloudFront:
 
 ```bash

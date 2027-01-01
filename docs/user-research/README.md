@@ -37,6 +37,6 @@ Rules (never break these):
 3. Time how long they take to reach the verdict.
 4. Ask them to say what the verdict means in their own words.
 
-Use the live URL, or the replay (`#/replay`) when nothing is broken.
+Use the live URL, or the replay (`/replay`) when nothing is broken.
 
 Record each session in `sessions.md`.

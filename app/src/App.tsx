@@ -6,9 +6,10 @@ import {
 } from './lib/data'
 import { STALE_AFTER_MIN } from './lib/decide'
 import { type Row, type Source, knownAt, startOf } from './lib/model'
+import { go, listen } from './lib/nav'
 import { duration, nyDateTime, nyWhen } from './lib/time'
 import { type Look, RELY_AT, buildPlan, buildVerdict, look } from './lib/verdict'
-import { type Trip, EMPTY_TRIP, parseTrip, tripHash } from './lib/trip'
+import { type Trip, EMPTY_TRIP, parseTrip, tripPath } from './lib/trip'
 import { Icon, type IconName, LiftScene } from './Icons'
 import { LiftHistory, Scorecard } from './Scorecard'
 import { DataAge, ShareLink } from './Shared'
@@ -31,9 +32,8 @@ const POSITIONS: { id: string; label: string; icon: IconName }[] = [
 
 type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip }
 
-function readHash(): View {
-  const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''))
-  const [kind, id, flag, more] = h.split('/')
+function readPath(): View {
+  const [kind, id, flag, more] = decodeURI(location.pathname).slice(1).split('/')
   if (kind === 'trip') return { name: 'trip', trip: parseTrip(id, flag, more) }
   if (kind === 'replay' || flag === 'replay') return { name: 'replay', id: (kind === 'replay' && id) || null }
   if (kind === 'lift' && id) return { name: 'lift', liftId: id }
@@ -52,7 +52,7 @@ function useNow(ms = 15_000) {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>(readHash)
+  const [view, setView] = useState<View>(readPath)
   const [stations, setStations] = useState<StationsFile | null>(null)
   const [live, setLive] = useState<LiveFile | null>(null)
   const [baseline, setBaseline] = useState<Row[] | null>(null)
@@ -61,11 +61,7 @@ export default function App() {
   const now = useNow()
   const lifts = useMemo(() => (stations ? allLifts(stations, live) : []), [stations, live])
 
-  useEffect(() => {
-    const onHash = () => setView(readHash())
-    addEventListener('hashchange', onHash)
-    return () => removeEventListener('hashchange', onHash)
-  }, [])
+  useEffect(() => listen(() => setView(readPath())), [])
 
   const refresh = useCallback(async () => {
     try {
@@ -95,13 +91,13 @@ export default function App() {
   return (
     <div className="shell">
       <header className="top">
-        <a href="#/" className="brand">
+        <a href="/" className="brand">
           <Icon name="lift" />
           Lift Odds
         </a>
         <nav className="toplinks">
-          <a href="#/scorecard">Scorecard</a>
-          <a href="#/about">How it works</a>
+          <a href="/scorecard">Scorecard</a>
+          <a href="/about">How it works</a>
         </nav>
       </header>
       <main id="main" className={view.name === 'home' ? 'page wide' : 'page'}>
@@ -183,17 +179,17 @@ function Home(props: {
 
   const tiles = (
     <div className="tiles">
-      <button className="tile dark" onClick={() => (location.hash = tripHash(loadCache<Trip>('trip') ?? EMPTY_TRIP))}>
+      <button className="tile dark" onClick={() => go(tripPath(loadCache<Trip>('trip') ?? EMPTY_TRIP))}>
         <Icon name="trip" />
         <strong>Check my trip</strong>
         <span>Every lift on your way, there and back.</span>
       </button>
-      <button className="tile" onClick={() => (location.hash = '/replay')}>
+      <button className="tile" onClick={() => go('/replay')}>
         <Icon name="replay" />
         <strong>Replay a real outage</strong>
         <span>See the sign, our answer, and what really happened.</span>
       </button>
-      <button className="tile" onClick={() => (location.hash = '/scorecard')}>
+      <button className="tile" onClick={() => go('/scorecard')}>
         <Icon name="score" />
         <strong>See if we are right</strong>
         <span>Tested on 1,169 real outages, misses included.</span>
@@ -247,7 +243,7 @@ function Home(props: {
                 const o = outNow.get(l.id)
                 return (
                   <li key={l.id}>
-                    <button className={o ? 'lift out' : 'lift'} onClick={() => (location.hash = `/lift/${l.id}`)}>
+                    <button className={o ? 'lift out' : 'lift'} onClick={() => go(`/lift/${l.id}`)}>
                       <Icon name={o ? 'liftOut' : 'lift'} />
                       <span className="lift-words">
                         <span className="lift-where">{liftLabel(l)}</span>
@@ -294,7 +290,7 @@ function LiftScreen(props: {
     loadAlternatives().then((a) => setAlt(a[liftId] ?? {}), () => setAlt({}))
   }, [liftId])
 
-  if (!lift) return <p>Unknown lift {liftId}. <a href="#/">Back to stations</a></p>
+  if (!lift) return <p>Unknown lift {liftId}. <a href="/">Back to stations</a></p>
 
   const outage: LiveOutage | undefined = live?.out_now.find((o) => o.lift === liftId)
   const planned = live?.planned.filter((o) => o.lift === liftId) ?? []
@@ -309,7 +305,7 @@ function LiftScreen(props: {
         </p>
       )}
       <p className="crumb">
-        <a href="#/">← Stations</a>
+        <a href="/">← Stations</a>
       </p>
       <h1>
         {lift.s}: {liftLabel(lift)}
@@ -616,7 +612,7 @@ function Replay({ id, stations, baseline }: { id: string | null; stations: Stati
   const row = pool.find((r) => r[4] === id)
   const another = useCallback(() => {
     const next = pool[Math.floor(Math.random() * pool.length)]
-    if (next) location.replace(`#/replay/${next[4]}`)
+    if (next) go(`/replay/${next[4]}`, { replace: true })
   }, [pool])
   useEffect(() => {
     if (!row) another()
@@ -624,7 +620,7 @@ function Replay({ id, stations, baseline }: { id: string | null; stations: Stati
   const now = useMemo(() => (row ? new Date(startOf(row[4]).getTime() + ARRIVE_AFTER_MIN * 60000) : null), [row])
   const known = useMemo(() => (baseline && now ? knownAt(baseline, now) : null), [baseline, now])
 
-  if (baseline && !pool.length) return <p>The replay could not be loaded. <a href="#/">Back to stations</a></p>
+  if (baseline && !pool.length) return <p>The replay could not be loaded. <a href="/">Back to stations</a></p>
   if (!row || !now) return <p role="status">Finding an outage…</p>
   const lift = stations.lifts.find((l) => l.id === row[4].split('@')[0])!
   const start = startOf(row[4])
@@ -694,7 +690,7 @@ function About({ odds }: { odds: OddsFile | null }) {
       <p>
         Our own recording began in December 2026. Until it holds 50 outages like yours, we use 3,333 outages that Jeremia Kimelman
         recorded the same way in 2018 (<a href="https://www.jeremiak.com/blog/mta-elevator-estimated-return/">source</a>, CC BY 4.0).
-        The <a href="#/scorecard">scorecard</a> shows how well that works and why we think it still holds.
+        The <a href="/scorecard">scorecard</a> shows how well that works and why we think it still holds.
       </p>
       <h2>When we give no verdict</h2>
       <ul>
