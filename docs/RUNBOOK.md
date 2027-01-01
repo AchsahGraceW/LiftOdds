@@ -35,6 +35,16 @@ aws amplifygen3 backend info -e production --output json    # BackendUrl, Branch
 sam deploy --parameter-overrides AlarmEmail=... BackendUrl=<BackendUrl> BackendBranchArn=<BranchArn>
 ```
 
+### Move the local recording to S3
+
+`scripts/record_local.py` saves the same files as the Lambda, so nothing recorded before the deploy is lost:
+
+```bash
+aws s3 sync data/recording s3://<DataBucketName> --exclude "public/*"
+```
+
+Stop the local recorder once the Lambda has run for a few minutes.
+
 ### Make the alarm fire once on purpose
 
 ```bash
@@ -103,7 +113,7 @@ While it is paused, the main answer still works: it reads only static files. Onl
 |---|---|---|
 | Stop the recorder | "Our data is 12 minutes old", and no verdict | `e2e/hardening.spec.ts` stopped recorder; `e2e/journey.spec.ts` stale data |
 | Pause the database | The verdict still works; history shows a saved copy | Verdict uses only static files (no database call anywhere in `app/src`); `tests/test_settle.py` publishes when the database write fails |
-| Delete odds.json | The MTA promise only, labelled as such | `e2e/journey.spec.ts` missing odds |
+| Delete odds.json | Odds from the 2018 recording, labelled as such. With that gone too, the MTA promise only | `e2e/journey.spec.ts` without our own odds; missing odds and history |
 | Feed sends an empty list | Last good data with its age, not "all lifts working" | `tests/test_recorder.py` empty feed; `e2e/journey.spec.ts` empty feed |
 | Feed adds an unknown lift | Listed with its MTA text, marked unverified | `e2e/hardening.spec.ts` unknown lift |
 | Flight mode | The last answer with its age | `e2e/hardening.spec.ts` offline |

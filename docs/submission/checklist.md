@@ -4,6 +4,13 @@ Deadline: 15 January 2027, 11:59 PM PST (16 January, 1:29 PM IST). Submit during
 
 Check every item against the [official rules](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas) on the day you submit.
 
+## Do these first (nothing is judged until the site is live)
+
+- [ ] Sign in to AWS and deploy the recorder: every hour it is not running is lost. Steps in `docs/RUNBOOK.md`.
+- [ ] Copy the local recording into the bucket (RUNBOOK, "Move the local recording to S3").
+- [ ] Deploy the app to Amplify with `VITE_DATA_URL` set.
+- [ ] Write to riders this week. Replies take time.
+
 ## Required
 
 - [ ] Live URL opens in a private window on mobile data.
@@ -15,7 +22,8 @@ Check every item against the [official rules](https://builder.aws.com/build/hack
 - [ ] Article links to the app, repo and video.
 - [ ] Exactly one category tag: `#daily-life-enhancement`.
 - [ ] The app was not published anywhere before this competition.
-- [ ] One entry per person or team, at most five members.
+- [ ] One entry per person or team, at most five members. Everyone is 18 or over, and nobody (or their close family or household) works for Amazon.
+- [ ] The article names the category, the running cost, and links the app, repo and video (all three are in the official terms).
 - [ ] Submission confirmed by opening the project page while signed out.
 
 ## Before submitting
