@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Icon, type IconName } from './Icons'
 import { DataAge, ShareLink } from './Shared'
 import { type LiftRow, type LiveFile, type OddsFile, liftLabel, saveCache } from './lib/data'
 import type { Row } from './lib/model'
 import { nyDateTime, nyWhen } from './lib/time'
-import { type Leg, type Trip, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripHash } from './lib/trip'
+import { type Leg, type Trip, type TripView, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripHash } from './lib/trip'
 
-const GO = [
-  { min: 0, label: 'Now' },
-  { min: 60, label: 'In 1 hour' },
-  { min: 180, label: 'In 3 hours' },
-  { min: 360, label: 'In 6 hours' },
-  { min: 1440, label: 'This time tomorrow' },
+const GO: { min: number; label: string; icon: IconName }[] = [
+  { min: 0, label: 'Now', icon: 'now' },
+  { min: 60, label: 'In 1 hour', icon: 'hour1' },
+  { min: 180, label: 'In 3 hours', icon: 'hour3' },
+  { min: 360, label: 'In 6 hours', icon: 'hour6' },
+  { min: 1440, label: 'This time tomorrow', icon: 'tomorrow' },
 ]
-const STAY = [
-  { min: null, label: 'Not coming back' },
-  { min: 120, label: '2 hours later' },
-  { min: 240, label: '4 hours later' },
-  { min: 480, label: '8 hours later' },
+const STAY: { min: number | null; label: string; icon: IconName }[] = [
+  { min: null, label: 'Not coming back', icon: 'oneWay' },
+  { min: 120, label: '2 hours later', icon: 'back' },
+  { min: 240, label: '4 hours later', icon: 'back' },
+  { min: 480, label: '8 hours later', icon: 'back' },
 ]
 
 interface Stop {
@@ -78,11 +79,13 @@ export function TripScreen(props: {
         <ol className="stops" aria-label="Stations on your trip">
           {chosen.map((s) => (
             <li key={s.id}>
-              <span>
-                <strong>{s.name}</strong> <span className="lift-meta">{s.lines.join(' ')}</span>
+              <Icon name="platform" />
+              <span className="lift-words">
+                <span className="lift-where">{s.name}</span>
+                <span className="lift-meta">{s.lines.join(' ')}</span>
               </span>
               <button aria-label={`Remove ${s.name}`} onClick={() => { change({ stops: trip.stops.filter((c) => c !== s.id) }); search.current?.focus() }}>
-                Remove
+                <Icon name="remove" size="s" />
               </button>
             </li>
           ))}
@@ -102,8 +105,11 @@ export function TripScreen(props: {
             {found.map((s) => (
               <li key={s.id}>
                 <button className="lift" onClick={() => { change({ stops: [...trip.stops, s.id] }); setQ(''); search.current?.focus() }}>
-                  <span className="lift-where">Add {s.name}</span>
-                  <span className="lift-meta">{s.lines.join(' ')}</span>
+                  <Icon name="plus" />
+                  <span className="lift-words">
+                    <span className="lift-where">Add {s.name}</span>{' '}
+                    <span className="lift-meta">{s.lines.join(' ')}</span>
+                  </span>
                 </button>
               </li>
             ))}
@@ -116,13 +122,13 @@ export function TripScreen(props: {
           <fieldset className="choices">
             <legend>When do you go?</legend>
             {GO.map((c) => (
-              <button key={c.min} aria-pressed={trip.goInMin === c.min} onClick={() => change({ goInMin: c.min })}>{c.label}</button>
+              <button key={c.min} aria-pressed={trip.goInMin === c.min} onClick={() => change({ goInMin: c.min })}><Icon name={c.icon} />{c.label}</button>
             ))}
           </fieldset>
           <fieldset className="choices">
             <legend>When do you come back?</legend>
             {STAY.map((c) => (
-              <button key={c.label} aria-pressed={trip.stayMin === c.min} onClick={() => change({ stayMin: c.min })}>{c.label}</button>
+              <button key={c.label} aria-pressed={trip.stayMin === c.min} onClick={() => change({ stayMin: c.min })}><Icon name={c.icon} />{c.label}</button>
             ))}
           </fieldset>
           <Result {...{ trip, lifts, live, odds, baseline, now }} stops={chosen} change={change} />
@@ -133,12 +139,12 @@ export function TripScreen(props: {
   )
 }
 
-const HEADS = {
-  clear: { icon: '✓', cls: 'rely', head: 'No lift reported out', body: 'The MTA lists no outage at your stations for these times. A lift can still break, so check again before you leave.' },
-  rely: { icon: '✓', cls: 'rely', head: 'Probably fine', body: 'A lift is out now, but it will probably be back when you need it. Check again before you leave.' },
-  maybe: { icon: '≈', cls: 'maybe', head: 'Have another way ready', body: 'A lift you may need could still be out.' },
-  unknown: { icon: 'ⓘ', cls: 'none', head: 'We cannot say', body: 'A lift is out and too few past outages are like it. We only have the MTA promise.' },
-  unlikely: { icon: '➜', cls: 'unlikely', head: 'Plan another way', body: 'A lift at your stations is out, or will probably be out, when you need it.' },
+const HEADS: Record<TripView['overall'], { icon: IconName; cls: string; head: string; body: string }> = {
+  clear: { icon: 'check', cls: 'rely', head: 'No lift reported out', body: 'The MTA lists no outage at your stations for these times. A lift can still break, so check again before you leave.' },
+  rely: { icon: 'check', cls: 'rely', head: 'Probably fine', body: 'A lift is out now, but it will probably be back when you need it. Check again before you leave.' },
+  maybe: { icon: 'close', cls: 'maybe', head: 'Have another way ready', body: 'A lift you may need could still be out.' },
+  unknown: { icon: 'info', cls: 'none', head: 'We cannot say', body: 'A lift is out and too few past outages are like it. We only have the MTA promise.' },
+  unlikely: { icon: 'detour', cls: 'unlikely', head: 'Plan another way', body: 'A lift at your stations is out, or will probably be out, when you need it.' },
 }
 
 function Result(props: {
@@ -160,9 +166,10 @@ function Result(props: {
   return (
     <>
       <section className={`verdict ${v.stale ? 'none' : h.cls}`} aria-labelledby="trip-head">
+        <Icon name={v.stale ? 'warn' : h.icon} size="xl" />
         <div aria-live="polite">
           <p id="trip-head" className="verdict-word">
-            <span aria-hidden="true">{v.stale ? '⚠' : h.icon}</span> {v.stale ? 'No answer' : h.head}
+            {v.stale ? 'No answer' : h.head}
           </p>
           <p className="verdict-body">{v.stale ? 'Our data is too old to advise you. Check again before you travel.' : h.body}</p>
         </div>
@@ -171,6 +178,7 @@ function Result(props: {
 
       {booked.length > 0 && (
         <section className="card">
+          <Icon name="calendar" size="l" />
           <h2>Work already booked at your stations</h2>
           <ul className="plain">
             {booked.map((b) => (
@@ -185,6 +193,7 @@ function Result(props: {
       )}
 
       <section className="card">
+        <Icon name="wrench" size="l" />
         <h2>How often these lifts break</h2>
         <ul className="plain">
           {stops.map((s) => {

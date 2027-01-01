@@ -52,6 +52,18 @@ for (const path of ['/', '/#/lift/EL144', '/#/replay', '/#/scorecard', '/#/about
   })
 }
 
+test('no serious accessibility issues in dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  for (const path of ['/', '/#/lift/EL144', '/#/trip/153/180-240', '/#/scorecard']) {
+    await page.goto(path)
+    await page.reload()
+    await expect(page.locator('h1')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${path} ${v.id}: ${v.nodes[0].html}`)).toEqual([])
+  }
+})
+
 test('nothing is cut off at 200% zoom', async ({ page }) => {
   await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
   for (const [path, shows] of [['/#/lift/EL144', 'What usually happens'], ['/#/scorecard', 'Where it does not help'], ['/#/trip/153/180-240', 'How often these lifts break']]) {

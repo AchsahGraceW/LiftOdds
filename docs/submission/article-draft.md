@@ -15,7 +15,7 @@ That is normal. In the 12 months to November 2026, 369 New York City Transit lif
 
 [[FILL: live URL]] · https://github.com/AchsahGraceW/LiftOdds · [[FILL: video URL]]
 
-[[FILL: screenshot. Use docs/screenshots/replay.png or scorecard.png, which show real data. Not verdict.png: it shows made-up test data. Or take one from the live site]]
+[[FILL: screenshot. Use one from docs/screenshots: all show real data. Home, trip and verdict used the MTA feed recorded on 1 January 2027. Or take one from the live site]]
 
 You pick your station and the lift by where it goes ("Mezzanine to Uptown platform"). Beside the sign's time, Lift Odds shows two of its own: when there is an even chance the lift is back, and when there is a 90% chance. Then it asks one question: **when do you need this lift?**
 

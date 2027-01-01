@@ -9,23 +9,24 @@ import { type Row, type Source, knownAt, startOf } from './lib/model'
 import { duration, nyDateTime, nyWhen } from './lib/time'
 import { type Look, RELY_AT, buildPlan, buildVerdict, look } from './lib/verdict'
 import { type Trip, EMPTY_TRIP, parseTrip, tripHash } from './lib/trip'
+import { Icon, type IconName, LiftScene } from './Icons'
 import { LiftHistory, Scorecard } from './Scorecard'
 import { DataAge, ShareLink } from './Shared'
 import { TripScreen } from './Trip'
 
 const REFRESH_MS = 60_000
 const REROUTE_CHOICES = [10, 20, 30, 45, 60]
-const WHEN_CHOICES = [
-  { min: 0, label: 'Now' },
-  { min: 60, label: 'In 1 hour' },
-  { min: 180, label: 'In 3 hours' },
-  { min: 360, label: 'In 6 hours' },
-  { min: 1440, label: 'This time tomorrow' },
+const WHEN_CHOICES: { min: number; label: string; icon: IconName }[] = [
+  { min: 0, label: 'Now', icon: 'now' },
+  { min: 60, label: 'In 1 hour', icon: 'hour1' },
+  { min: 180, label: 'In 3 hours', icon: 'hour3' },
+  { min: 360, label: 'In 6 hours', icon: 'hour6' },
+  { min: 1440, label: 'This time tomorrow', icon: 'tomorrow' },
 ]
-const POSITIONS = [
-  { id: 'street', label: 'Street' },
-  { id: 'mezzanine', label: 'Mezzanine' },
-  { id: 'platform', label: 'Platform' },
+const POSITIONS: { id: string; label: string; icon: IconName }[] = [
+  { id: 'street', label: 'Street', icon: 'street' },
+  { id: 'mezzanine', label: 'Mezzanine', icon: 'mezzanine' },
+  { id: 'platform', label: 'Platform', icon: 'platform' },
 ]
 
 type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip }
@@ -95,6 +96,7 @@ export default function App() {
     <div className="shell">
       <header className="top">
         <a href="#/" className="brand">
+          <Icon name="lift" />
           Lift Odds
         </a>
         <nav className="toplinks">
@@ -102,7 +104,7 @@ export default function App() {
           <a href="#/about">How it works</a>
         </nav>
       </header>
-      <main id="main" className="page">
+      <main id="main" className={view.name === 'home' ? 'page wide' : 'page'}>
         {!stations ? (
           <p role="status">Loading lifts…</p>
         ) : view.name === 'about' ? (
@@ -179,34 +181,54 @@ function Home(props: {
   const checked = live ? new Date(live.checked_at) : null
   const stale = !checked || (now.getTime() - checked.getTime()) / 60000 > STALE_AFTER_MIN
 
+  const tiles = (
+    <div className="tiles">
+      <button className="tile dark" onClick={() => (location.hash = tripHash(loadCache<Trip>('trip') ?? EMPTY_TRIP))}>
+        <Icon name="trip" />
+        <strong>Check my trip</strong>
+        <span>Every lift on your way, there and back.</span>
+      </button>
+      <button className="tile" onClick={() => (location.hash = '/replay')}>
+        <Icon name="replay" />
+        <strong>Replay a real outage</strong>
+        <span>See the sign, our answer, and what really happened.</span>
+      </button>
+      <button className="tile" onClick={() => (location.hash = '/scorecard')}>
+        <Icon name="score" />
+        <strong>See if we are right</strong>
+        <span>Tested on 1,169 real outages, misses included.</span>
+      </button>
+    </div>
+  )
+
   return (
     <>
-      <h1>My lift is out</h1>
-      <DataAge checked={checked} now={now} error={props.liveError} />
-      <section className="card">
-        <h2>Going somewhere?</h2>
-        <p>Check every lift on your trip, there and back.</p>
-        <button className="secondary" onClick={() => (location.hash = tripHash(loadCache<Trip>('trip') ?? EMPTY_TRIP))}>
-          Check my trip
-        </button>
+      <section className="hero">
+        <div className="hero-text">
+          <h1>My lift is out</h1>
+          <p className="lead">The sign gives one time. We show when lifts like yours really came back.</p>
+          <label className="field">
+            <span>Station</span>
+            <input
+              type="search"
+              value={q}
+              placeholder="Search, for example 125 St"
+              autoComplete="off"
+              onChange={(e) => {
+                setQ(e.target.value)
+                try {
+                  localStorage.setItem('liftodds:lastStation', e.target.value)
+                } catch {
+                  /* storage unavailable */
+                }
+              }}
+            />
+          </label>
+          <DataAge checked={checked} now={now} error={props.liveError} />
+        </div>
+        <LiftScene />
       </section>
-      <label className="field">
-        <span>Station</span>
-        <input
-          type="search"
-          value={q}
-          placeholder="Search, for example 125 St"
-          autoComplete="off"
-          onChange={(e) => {
-            setQ(e.target.value)
-            try {
-              localStorage.setItem('liftodds:lastStation', e.target.value)
-            } catch {
-              /* storage unavailable */
-            }
-          }}
-        />
-      </label>
+      {!query && tiles}
       {!query && (
         <p className="hint">
           {outNow.size > 0 && !stale
@@ -226,9 +248,12 @@ function Home(props: {
                 return (
                   <li key={l.id}>
                     <button className={o ? 'lift out' : 'lift'} onClick={() => (location.hash = `/lift/${l.id}`)}>
-                      <span className="lift-where">{liftLabel(l)}</span>
-                      <span className="lift-meta">
-                        {o ? <strong>✕ Out now</strong> : 'No reported outage'} · {l.l.join(' ')} · {l.id}
+                      <Icon name={o ? 'liftOut' : 'lift'} />
+                      <span className="lift-words">
+                        <span className="lift-where">{liftLabel(l)}</span>
+                        <span className="lift-meta">
+                          {o ? <strong>✕ Out now</strong> : 'No reported outage'} · {l.l.join(' ')} · {l.id}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -238,13 +263,7 @@ function Home(props: {
           </li>
         ))}
       </ul>
-      <section className="replay-box">
-        <h2>Nothing broken near you?</h2>
-        <p>Try a real outage from 2018. See what the sign said, what we would have said, and when the lift really came back.</p>
-        <button className="secondary" onClick={() => (location.hash = '/replay')}>
-          Replay a real outage
-        </button>
-      </section>
+      {query && tiles}
     </>
   )
 }
@@ -303,18 +322,21 @@ function LiftScreen(props: {
 
       {!outage ? (
         <section className="card">
+          <Icon name="lift" size="l" />
           <p className="big">No reported outage for this lift.</p>
           <p>The MTA feed lists no current outage. That is not a promise it works: if it is out, use the MTA directions below and tell station staff.</p>
         </section>
       ) : (
         <>
           <section className="card">
+            <Icon name="sign" size="l" />
             <h2>What the sign says</h2>
             <p>
               Out since {outage.since ? nyDateTime(new Date(outage.since)) : 'unknown'} ({outage.reason}).
             </p>
-            <p>
-              Promised back: <strong>{outage.promised ? nyWhen(new Date(outage.promised), now) : 'no time given'}</strong>
+            <p className="time">
+              <span>Promised back</span>
+              <strong>{outage.promised ? nyWhen(new Date(outage.promised), now) : 'no time given'}</strong>
             </p>
             <Estimate look={look({ outage, odds, baseline, now })} now={now} checked={checked} />
           </section>
@@ -323,6 +345,7 @@ function LiftScreen(props: {
             <legend>When do you need this lift?</legend>
             {WHEN_CHOICES.map((w) => (
               <button key={w.min} aria-pressed={needInMin === w.min} onClick={() => setNeedInMin(w.min)}>
+                <Icon name={w.icon} />
                 {w.label}
               </button>
             ))}
@@ -336,6 +359,7 @@ function LiftScreen(props: {
             <legend>Where are you?</legend>
             {POSITIONS.map((p) => (
               <button key={p.id} aria-pressed={position === p.id} onClick={() => setPosition(p.id)}>
+                <Icon name={p.icon} />
                 {p.label}
               </button>
             ))}
@@ -345,10 +369,11 @@ function LiftScreen(props: {
             <legend>How much longer is your other way?</legend>
             {REROUTE_CHOICES.map((m) => (
               <button key={m} aria-pressed={reroute === m && !noRoute} onClick={() => { setReroute(m); setNoRoute(false) }}>
-                +{m} min
+                <span className="mins">+{m}</span> min
               </button>
             ))}
             <button aria-pressed={noRoute} onClick={() => { setNoRoute(true); setReroute(null) }}>
+              <Icon name="none" />
               No other way
             </button>
           </fieldset>
@@ -362,6 +387,7 @@ function LiftScreen(props: {
 
       {planned.length > 0 && (
         <section className="card">
+          <Icon name="calendar" size="l" />
           <h2>Planned work on this lift</h2>
           <ul>
             {planned.map((p) => (
@@ -374,6 +400,7 @@ function LiftScreen(props: {
       )}
 
       <section className="card">
+        <Icon name="map" size="l" />
         <h2>The other way: MTA's published directions</h2>
         {!alt ? (
           <p>Loading directions…</p>
@@ -394,6 +421,7 @@ function LiftScreen(props: {
 
       {lift.h && !replay && (
         <section className="card">
+          <Icon name="wrench" size="l" />
           <h2>This lift's last 12 months</h2>
           <p>
             {lift.h[0]} breakdowns and {lift.h[1]} times people were trapped
@@ -433,23 +461,26 @@ function Answer(props: {
     }
   }, [say, v.head])
 
-  const icon = say === 'GO' ? '➜' : say === 'WAIT' ? '⏸' : say === 'CLOSE CALL' ? '≈' : 'ⓘ'
+  const icon: IconName = say === 'GO' ? 'go' : say === 'WAIT' ? 'wait' : say === 'CLOSE CALL' ? 'close' : 'info'
   return (
     <section className={`verdict ${say ? say.toLowerCase().replace(' ', '-') : 'none'}`} aria-labelledby="verdict-head">
       <p className="sr-only" aria-live="polite">{spoken}</p>
       {v.block?.kind === 'stale' ? (
         <>
-          <p id="verdict-head" className="verdict-word"><span aria-hidden="true">⚠</span> No verdict</p>
+          <Icon name="warn" size="xl" />
+          <p id="verdict-head" className="verdict-word">No verdict</p>
           <p>Our data is too old to advise you. Use the MTA directions below or ask station staff.</p>
         </>
       ) : v.block?.kind === 'no_other_route' ? (
         <>
-          <p id="verdict-head" className="verdict-word"><span aria-hidden="true">ⓘ</span> No other step-free way</p>
+          <Icon name="info" size="xl" />
+          <p id="verdict-head" className="verdict-word">No other step-free way</p>
           <p>Waiting is not a real choice here. Read the MTA directions below and contact station staff for help.</p>
         </>
       ) : v.block?.kind === 'too_little_data' ? (
         <>
-          <p id="verdict-head" className="verdict-word"><span aria-hidden="true">ⓘ</span> Not enough history yet</p>
+          <Icon name="info" size="xl" />
+          <p id="verdict-head" className="verdict-word">Not enough history yet</p>
           <p>{v.look.note}</p>
           {v.look.promised && <p>The MTA promises it back {nyWhen(v.look.promised, props.now)}.</p>}
         </>
@@ -460,7 +491,8 @@ function Answer(props: {
         </>
       ) : (
         <>
-          <p id="verdict-head" className="verdict-word"><span aria-hidden="true">{icon}</span> {v.head}</p>
+          <Icon name={icon} size="xl" />
+          <p id="verdict-head" className="verdict-word">{v.head}</p>
           <p className="verdict-body">{v.body}</p>
           <Basis look={v.look} />
           <button className="link" aria-expanded={props.showMath} onClick={() => props.setShowMath(!props.showMath)}>
@@ -508,14 +540,18 @@ function Estimate({ look: l, now, checked }: { look: Look; now: Date; checked: D
   return (
     <div className="estimate">
       <h3>What usually happens</h3>
-      <p>
-        Even chance it is back by <strong>{nyWhen(l.half, now)}</strong>.
+      <div className="times">
+        <p className="time ours">
+          <span>Even chance it is back by</span>
+          <strong>{nyWhen(l.half, now)}</strong>
+        </p>
         {l.most && (
-          <>
-            {' '}{Math.round(RELY_AT * 100)}% chance by <strong>{nyWhen(l.most, now)}</strong>.
-          </>
+          <p className="time ours">
+            <span>{Math.round(RELY_AT * 100)}% chance it is back by</span>
+            <strong>{nyWhen(l.most, now)}</strong>
+          </p>
         )}
-      </p>
+      </div>
       <Basis look={l} />
     </div>
   )
@@ -527,29 +563,33 @@ function Plan(props: { outage: LiveOutage; odds: OddsFile | null; baseline: Row[
   const v = buildPlan({ outage: props.outage, odds: props.odds, baseline: props.baseline, checkedAt: props.checked, now: props.now, needInMin: props.needInMin })
   const by = nyWhen(v.at, props.now)
   const head = v.band === 'rely' ? 'PROBABLY BACK' : v.band === 'maybe' ? 'MAYBE. Have another way ready' : 'PLAN ANOTHER WAY'
-  const icon = v.band === 'rely' ? '✓' : v.band === 'maybe' ? '≈' : '➜'
+  const icon: IconName = v.band === 'rely' ? 'check' : v.band === 'maybe' ? 'close' : 'detour'
   const sign = v.signSaysBack === null ? 'The sign gives no time.' : v.signSaysBack ? 'The sign says it will be back by then.' : 'The sign says it will still be out.'
   return (
     <section className={`verdict ${v.band ?? 'none'}`} aria-labelledby="plan-head" aria-live="polite">
       {v.block?.kind === 'stale' ? (
         <>
-          <p id="plan-head" className="verdict-word"><span aria-hidden="true">⚠</span> No answer</p>
+          <Icon name="warn" size="xl" />
+          <p id="plan-head" className="verdict-word">No answer</p>
           <p>Our data is too old to advise you. Check again before you travel.</p>
         </>
       ) : v.block?.kind === 'too_little_data' ? (
         <>
-          <p id="plan-head" className="verdict-word"><span aria-hidden="true">ⓘ</span> Not enough history</p>
+          <Icon name="info" size="xl" />
+          <p id="plan-head" className="verdict-word">Not enough history</p>
           <p>{v.look.note}</p>
           <p>{sign}</p>
         </>
       ) : v.block?.kind === 'planned_work' ? (
         <>
-          <p id="plan-head" className="verdict-word"><span aria-hidden="true">{icon}</span> {head}</p>
+          <Icon name={icon} size="xl" />
+          <p id="plan-head" className="verdict-word">{head}</p>
           <p className="verdict-body">This is planned work, so it follows a schedule. {sign} Schedules can slip.</p>
         </>
       ) : (
         <>
-          <p id="plan-head" className="verdict-word"><span aria-hidden="true">{icon}</span> {head}</p>
+          <Icon name={icon} size="xl" />
+          <p id="plan-head" className="verdict-word">{head}</p>
           <p className="verdict-body">
             {Math.round((v.chance ?? 0) * 100)}% chance it is back by {by}. {v.back} of {v.look.odds?.n} similar lifts were.
           </p>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from './Icons'
 import { STALE_AFTER_MIN } from './lib/decide'
 import { ago } from './lib/time'
 
@@ -33,6 +34,7 @@ export function ShareLink({ label = 'Share this answer' }: { label?: string }) {
           }
         }}
       >
+        <Icon name="share" size="s" />
         {label}
       </button>
       {copied && <span role="status"> Link copied.</span>}
