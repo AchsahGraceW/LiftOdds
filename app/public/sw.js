@@ -1,8 +1,8 @@
 // Lift Odds service worker: keeps the app and the last answer readable with no signal.
 // App files: cache first. Data files: network first, falling back to the last copy.
 // The app itself hides the verdict once the data is over 10 minutes old.
-const CACHE = 'liftodds-v2'
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/data/stations.json', '/data/replay.json']
+const CACHE = 'liftodds-v3'
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/data/stations.json', '/data/baseline.json']
 
 // The JS and CSS bundles have hashed names, so read them out of index.html at install time.
 // Fetching them here (not on first use) matters: a revalidated response is a 304 with no body,

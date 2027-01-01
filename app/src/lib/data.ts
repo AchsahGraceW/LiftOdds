@@ -1,6 +1,7 @@
 // Loading the public data files. Everything the main answer needs is a static JSON file:
 // no database, no server. Files come from VITE_DATA_URL (the CloudFront URL of the recorder's
 // public/ folder) and fall back to the copies bundled at /data/.
+import type { Row } from './model'
 
 export interface LiftRow {
   id: string
@@ -44,19 +45,13 @@ export interface StatusFile {
   error_kind?: string | null
 }
 
-export interface OddsGroup {
-  label: string
-  n: number
-  curve?: [number, number][]
-}
-
 export interface OddsFile {
   model_version: string
   built_at: string
-  group_min: number
   counts: { outages: number; usable: number; finished: number; still_open: number }
   promises: { n: number; back_by_first_promise: number; share: number | null; median_first_error_min: number | null }
-  groups: Record<string, OddsGroup>
+  /** Our own recording, one row per unplanned outage: what the model learns from. */
+  rows: Row[]
   recording?: { hours?: number; good: number; failed: number; first?: string; last?: string }
 }
 
@@ -143,6 +138,54 @@ export interface HistoryRecord {
 export const loadScorecard = () => getJson<ScorecardFile>('scorecard.json', { remote: true, cacheKey: 'scorecard' })
 export const loadHistory = () => getJson<{ built_at: string; outages: HistoryRecord[] }>('history.json', { remote: true, cacheKey: 'history' })
 
+// ---------- The evidence: bundled with the app, rebuilt by the scripts named here ----------
+
+/** scripts/build_baseline.py: 2018 outages with their promises and real returns (CC BY 4.0). */
+export interface BaselineFile {
+  recording: [string, string]
+  rows: Row[]
+}
+
+type Method = 'liftodds' | 'sign'
+type Score = { score: number; range95: [number, number] }
+
+/** scripts/backtest.py: how the model did on later outages it had never seen. */
+export interface BacktestFile {
+  learned_from: { outages: number; until: string }
+  tested_on: { outages: number; from: string; to: string; riders: number; answered: number; checks: number }
+  brier: Record<'liftodds' | 'overall' | 'sign' | 'beats_overall_by', Score>
+  by_horizon: Record<string, {
+    n: number
+    back: number
+    wrong: Record<Method | 'overall', number>
+    rely: Record<Method, { said: number; right: number }>
+  }>
+  calibration: { bin: string; n: number; said: number; happened: number }[]
+  trips: { reroute: number; liftodds: number; sign: number; leave: number; stay: number; perfect: number; said: Record<string, number> }[]
+  promise: { n: number; back_by_promise: number; median_error_min: number; off_by_over_1h: number; over_1h_early: number; over_1h_late: number }
+  typical_miss_min: Record<Method, number>
+}
+
+interface Period {
+  from: string
+  to: string
+  lifts: number
+  outages: number
+  breakdowns: number
+  times_people_trapped: number
+  hours_out_per_outage: number
+}
+
+/** scripts/then_and_now.py: the MTA's own monthly totals, 2018 against the last 12 months. */
+export interface ImpactFile {
+  then: Period
+  now: Period
+}
+
+export const loadBaseline = () => getJson<BaselineFile>('baseline.json')
+export const loadBacktest = () => getJson<BacktestFile>('backtest.json')
+export const loadImpact = () => getJson<ImpactFile>('impact.json')
+
 // ---------- Plain-language labels ----------
 
 export function levelLabel(level: string | null): string {
@@ -159,22 +202,4 @@ export function levelLabel(level: string | null): string {
 export function liftLabel(l: LiftRow): string {
   if (l.u || !l.a || !l.b) return l.t
   return `${levelLabel(l.a)} to ${levelLabel(l.b)}`
-}
-
-export function promiseBucket(hours: number | null): string | null {
-  if (hours === null) return null
-  if (hours < 2) return 'under 2 h'
-  if (hours < 8) return '2 to 8 h'
-  if (hours < 24) return '8 to 24 h'
-  return 'over 24 h'
-}
-
-/** Pick the narrowest odds group with a curve: reason + promised length, then reason, then all. */
-export function pickGroup(odds: OddsFile, reason: string, bucket: string | null): { group: OddsGroup | null; widened: boolean } {
-  const keys = [bucket ? `${reason}|${bucket}` : null, reason, 'all'].filter(Boolean) as string[]
-  for (let i = 0; i < keys.length; i++) {
-    const g = odds.groups[keys[i]]
-    if (g?.curve) return { group: g, widened: i > 0 }
-  }
-  return { group: null, widened: false }
 }

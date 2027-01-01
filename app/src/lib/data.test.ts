@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { liftLabel, loadLive, pickGroup, promiseBucket } from './data'
+import { liftLabel, loadLive } from './data'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -20,7 +20,7 @@ describe('loading data', () => {
   })
 })
 
-describe('labels and groups', () => {
+describe('labels', () => {
   it('names lifts by where they go, not by ID', () => {
     expect(liftLabel({ id: 'EL143', c: '153', s: '125 St', l: ['A'], a: 'mezzanine', b: 'platform:downtown', t: '' })).toBe(
       'Mezzanine to Downtown platform',
@@ -29,14 +29,5 @@ describe('labels and groups', () => {
 
   it('falls back to MTA text for unparsed lifts', () => {
     expect(liftLabel({ id: 'X', c: '1', s: 'S', l: [], a: null, b: null, t: 'Bus terminal to subway', u: 1 })).toBe('Bus terminal to subway')
-  })
-
-  it('picks the narrowest group that has a curve', () => {
-    const odds = {
-      groups: { Repair: { label: 'Repair', n: 30, curve: [[0, 1]] as [number, number][] }, 'Repair|under 2 h': { label: 'x', n: 4 } },
-    } as never
-    const r = pickGroup(odds, 'Repair', promiseBucket(1))
-    expect(r.group?.label).toBe('Repair')
-    expect(r.widened).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answer, curveFrom, decide, MAX_WAIT_MIN, sentence } from './decide'
+import { answer, decide, MAX_WAIT_MIN, sentence } from './decide'
 
 // Curve where a fraction p of outages come back by minute k (uniformly from 1..k), the rest never.
 function curve(p: number, k: number, len = 61): number[] {
@@ -132,17 +132,5 @@ describe('words on the screen', () => {
   it('GO states the extra minutes and the count', () => {
     const s = sentence({ say: 'GO', wait: 0, cost: 25, saved: 0 }, 25, { backWithinWait: 0, backWithinReroute: 8, n: 40 }, now)
     expect(s.body).toBe('Take the other way. It adds about 25 minutes. Only 8 of 40 similar repairs finished that quickly.')
-  })
-})
-
-describe('curveFrom', () => {
-  it('conditions on time already out: S(e+t)/S(e)', () => {
-    const steps: [number, number][] = [[60, 0.6], [120, 0.4], [180, 0.3]]
-    const c = curveFrom(steps, 120, 60)!
-    expect(c[0]).toBe(1)
-    expect(c[60]).toBeCloseTo(0.75, 6) // 0.3 / 0.4
-  })
-  it('returns null when nothing in the data lasted that long', () => {
-    expect(curveFrom([[10, 0]], 30)).toBeNull()
   })
 })

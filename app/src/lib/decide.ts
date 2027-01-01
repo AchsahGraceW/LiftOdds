@@ -111,21 +111,3 @@ export function sentence(d: Decision, rerouteMin: number, ev: Evidence, now: Dat
     body: `Waiting and leaving cost about the same. Go if you must be on time. If you wait, leave by ${leaveBy}.`,
   }
 }
-
-/** Build a still-out curve (one value per minute, curve[0] = 1) from a coarse KM step function,
- *  conditioned on the lift having been out `elapsedMin` already. */
-export function curveFrom(steps: [number, number][], elapsedMin: number, minutes = MAX_WAIT_MIN): number[] | null {
-  const S = (t: number) => {
-    let s = 1
-    for (const [ti, si] of steps) {
-      if (ti <= t) s = si
-      else break
-    }
-    return s
-  }
-  const se = S(elapsedMin)
-  if (se <= 0) return null
-  const out: number[] = []
-  for (let m = 0; m <= minutes; m++) out.push(S(elapsedMin + m) / se)
-  return out
-}

@@ -10,6 +10,9 @@
   --wait: #7a4a00;
   --close: #3d3d99;
   --bad: #9b1c1c;
+  --ours: #257de0;
+  --other: #808080;
+  --grid: #d9d9d9;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -24,6 +27,9 @@
     --wait: #ffc966;
     --close: #b3b3ff;
     --bad: #ff8a8a;
+    --ours: #338ced;
+    --other: #8f8f8f;
+    --grid: #3a3a3a;
   }
 }
 
@@ -246,15 +252,18 @@ ul.lifts > li {
   margin: 1.25rem 0;
 }
 
-.verdict.go {
+.verdict.go,
+.verdict.unlikely {
   border-color: var(--go);
 }
 
-.verdict.wait {
+.verdict.wait,
+.verdict.maybe {
   border-color: var(--wait);
 }
 
-.verdict.close-call {
+.verdict.close-call,
+.verdict.rely {
   border-color: var(--close);
 }
 
@@ -348,4 +357,96 @@ ul.plain {
 
 ul.plain li {
   margin: 0.4rem 0;
+}
+
+.estimate {
+  border-top: 1px solid var(--line);
+  margin-top: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+/* Charts: one accent for our numbers, grey for everything else. Every bar carries its value. */
+.chart {
+  margin: 0.75rem 0;
+}
+
+.chart figcaption {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.bars {
+  margin: 0.5rem 0;
+}
+
+.bars dd {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+}
+
+.track {
+  flex: 1;
+}
+
+.bar {
+  display: block;
+  height: 20px;
+  min-width: 2px;
+  background: var(--other);
+  border-radius: 0 4px 4px 0;
+}
+
+.bar.ours {
+  background: var(--ours);
+}
+
+.bar-value {
+  min-width: 3.5rem;
+  font-weight: 700;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+}
+
+.grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.ideal {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.tick {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.dot {
+  fill: var(--ours);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.readout {
+  min-height: 3em;
+}
+
+summary {
+  min-height: 48px;
+  padding: 0.6rem 0;
+  color: var(--focus);
+  cursor: pointer;
 }

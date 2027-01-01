@@ -41,7 +41,7 @@ test.describe('offline', () => {
     await expect(page.getByText(/MTA lift data checked .* ago/)).toBeVisible()
   })
 })
-for (const path of ['/', '/#/lift/EL144', '/#/scorecard', '/#/about']) {
+for (const path of ['/', '/#/lift/EL144', '/#/replay', '/#/scorecard', '/#/about']) {
   test(`no serious accessibility issues: ${path}`, async ({ page }) => {
     await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
     await page.goto(path)
@@ -54,12 +54,15 @@ for (const path of ['/', '/#/lift/EL144', '/#/scorecard', '/#/about']) {
 
 test('nothing is cut off at 200% zoom', async ({ page }) => {
   await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
-  await page.goto('/#/lift/EL144')
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%'
-  })
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(overflow).toBeLessThanOrEqual(1)
+  for (const [path, shows] of [['/#/lift/EL144', 'What usually happens'], ['/#/scorecard', 'Where it does not help']]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: shows })).toBeVisible()
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow, path).toBeLessThanOrEqual(1)
+  }
 })
 
 test('first load stays under 200 KB', async ({ page }) => {

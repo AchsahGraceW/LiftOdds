@@ -1,80 +1,120 @@
-// Join the live outage, the odds and the rider's other-route time into one answer.
-import { answer, curveFrom, decide, sentence, type Answer, type Evidence } from './decide'
-import { type LiveOutage, type OddsFile, pickGroup, promiseBucket } from './data'
+// Join the live outage, the past outages and the rider's question into one answer.
+import { MAX_WAIT_MIN, STALE_AFTER_MIN, answer, sentence, type Answer, type Block, type Evidence } from './decide'
+import type { LiveOutage, OddsFile } from './data'
+import { MIN_SIMILAR, PLANNED_REASONS, odds as oddsFrom, pickSource, type Odds, type Row, type Source } from './model'
 
-export interface VerdictInput {
+/** Only tell a rider to rely on a lift at 90% or more. On 2018 outages the model had never seen,
+ *  that was right 96% of the time (see the scorecard). */
+export const RELY_AT = 0.9
+
+export interface Ask {
   outage: LiveOutage
-  odds: OddsFile | null
-  checkedAt: Date | null
+  odds: OddsFile | null // our own recording so far
+  baseline: Row[] | null // the 2018 recording
   now: Date
-  rerouteMin: number | null
-  noOtherRoute?: boolean
 }
+
+export interface Look {
+  odds: Odds | null
+  note: string | null // why there are no odds
+  source: Source
+  elapsedMin: number
+  promised: Date | null
+  planned: boolean
+  /** When the chance it is back reaches 50% and 90%. */
+  half: Date | null
+  most: Date | null
+}
+
+const later = (from: Date, min: number | null) => (min === null ? null : new Date(from.getTime() + min * 60000))
+
+/** What past outages say about this one. */
+export function look(x: Ask): Look {
+  const since = x.outage.since ? new Date(x.outage.since) : null
+  const promised = x.outage.promised ? new Date(x.outage.promised) : null
+  const elapsedMin = since ? Math.max(0, (x.now.getTime() - since.getTime()) / 60000) : 0
+  const promisedMin = since && promised ? (promised.getTime() - since.getTime()) / 60000 : null
+  const planned = PLANNED_REASONS.has(x.outage.reason)
+  const own = x.odds?.rows ?? []
+  const picked = x.baseline?.length ? pickSource(own, x.baseline, x.outage.reason, elapsedMin) : { source: 'recording' as const, rows: own }
+  const odds = planned ? null : oddsFrom(picked.rows, x.outage.reason, promisedMin, elapsedMin)
+  return {
+    odds,
+    note: odds ? null : `Fewer than ${MIN_SIMILAR} similar lifts were ever out this long, so we give no odds. Showing the MTA promise only.`,
+    source: picked.source,
+    elapsedMin,
+    promised,
+    planned,
+    half: later(x.now, odds?.timeFor(0.5) ?? null),
+    most: later(x.now, odds?.timeFor(RELY_AT) ?? null),
+  }
+}
+
+// ---------- "I need it now": wait or go ----------
 
 export interface VerdictView extends Answer {
   head: string | null
   body: string | null
-  groupLabel: string | null
-  widened: boolean
-  n: number
-  elapsedMin: number
-  promised: Date | null
-  usual: { backWithin60: number; n: number } | null
-  oddsNote: string | null
+  look: Look
 }
 
-export function buildVerdict(x: VerdictInput): VerdictView {
-  const since = x.outage.since ? new Date(x.outage.since) : null
-  const promised = x.outage.promised ? new Date(x.outage.promised) : null
-  const elapsedMin = since ? Math.max(0, (x.now.getTime() - since.getTime()) / 60000) : 0
-  const promisedHours = since && promised ? (promised.getTime() - since.getTime()) / 3600000 : null
-  const hoursLeft = promised ? (promised.getTime() - x.now.getTime()) / 3600000 : null
-
-  let curve: number[] | null = null
-  let groupLabel: string | null = null
-  let widened = false
-  let n = 0
-  let oddsNote: string | null = null
-  if (!x.odds) {
-    oddsNote = 'No odds file yet. Showing the MTA promise only.'
-  } else {
-    const picked = pickGroup(x.odds, x.outage.reason, promiseBucket(promisedHours))
-    if (picked.group?.curve) {
-      curve = curveFrom(picked.group.curve, elapsedMin)
-      groupLabel = picked.group.label
-      widened = picked.widened
-      n = picked.group.n
-      if (!curve) oddsNote = 'No similar outage in our recording lasted this long, so no odds. Showing the MTA promise only.'
-    } else {
-      oddsNote = `Fewer than ${x.odds.group_min} similar outages recorded so far, so no odds. Showing the MTA promise only.`
-    }
-  }
-
+export function buildVerdict(x: Ask & { checkedAt: Date | null; rerouteMin: number | null; noOtherRoute?: boolean }): VerdictView {
+  const l = look(x)
+  const curve = l.odds ? Array.from({ length: MAX_WAIT_MIN + 1 }, (_, m) => 1 - l.odds!.chance(m)) : null
   const a = answer({
     checkedAt: x.checkedAt,
     now: x.now,
     curve,
-    oddsNote,
+    oddsNote: l.note,
     rerouteMin: x.rerouteMin,
     noOtherRoute: x.noOtherRoute,
-    plannedWork: x.outage.reason === 'Planned Work' ? { until: x.outage.promised, hoursLeft } : null,
+    plannedWork: l.planned
+      ? { until: x.outage.promised, hoursLeft: l.promised ? (l.promised.getTime() - x.now.getTime()) / 3600000 : null }
+      : null,
   })
-
   let head: string | null = null
   let body: string | null = null
-  if (a.decision && curve && x.rerouteMin !== null) {
-    const ev: Evidence = {
-      n,
-      backWithinWait: Math.round(n * (1 - (curve[a.decision.wait] ?? 1))),
-      backWithinReroute: Math.round(n * (1 - (curve[Math.min(curve.length - 1, Math.round(x.rerouteMin))] ?? 1))),
-    }
+  if (a.decision && l.odds && x.rerouteMin !== null) {
+    const ev: Evidence = { n: l.odds.n, backWithinWait: l.odds.back(a.decision.wait), backWithinReroute: l.odds.back(x.rerouteMin) }
     ;({ head, body } = sentence(a.decision, x.rerouteMin, ev, x.now))
   } else if (a.decision && a.block?.kind === 'planned_work') {
     head = 'GO'
     body = 'This is planned work, scheduled to last hours. Take the other way.'
   }
-  const usual = curve ? { backWithin60: Math.round(n * (1 - curve[60])), n } : null
-  return { ...a, head, body, groupLabel, widened, n, elapsedMin, promised, usual, oddsNote }
+  return { ...a, head, body, look: l }
 }
 
-export { decide }
+// ---------- "I need it later": can I rely on it? ----------
+
+export type Band = 'rely' | 'maybe' | 'unlikely'
+
+export interface PlanView {
+  block: Block | null
+  band: Band | null
+  at: Date
+  chance: number | null
+  back: number
+  /** Does the sign say it will be back by then? null when the sign gives no time. */
+  signSaysBack: boolean | null
+  look: Look
+}
+
+export function buildPlan(x: Ask & { checkedAt: Date | null; needInMin: number }): PlanView {
+  const l = look(x)
+  const at = new Date(x.now.getTime() + x.needInMin * 60000)
+  const signSaysBack = l.promised ? l.promised.getTime() <= at.getTime() : null
+  const base = { at, chance: null, back: 0, signSaysBack, look: l }
+  const ageMin = x.checkedAt ? (x.now.getTime() - x.checkedAt.getTime()) / 60000 : Infinity
+  if (!(ageMin <= STALE_AFTER_MIN)) return { ...base, block: { kind: 'stale', ageMin }, band: null }
+  // Planned work follows its schedule, and schedules slip, so never "rely on it".
+  if (l.planned) return { ...base, block: { kind: 'planned_work', until: x.outage.promised }, band: signSaysBack ? 'maybe' : 'unlikely' }
+  if (!l.odds) return { ...base, block: { kind: 'too_little_data', note: l.note ?? '' }, band: null }
+  const chance = l.odds.chance(x.needInMin)
+  return {
+    ...base,
+    block: null,
+    chance,
+    back: l.odds.back(x.needInMin),
+    band: chance >= RELY_AT ? 'rely' : chance >= 0.5 ? 'maybe' : 'unlikely',
+  }
+}

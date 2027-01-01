@@ -2,27 +2,36 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import {
   type LiftRow, type LiveFile, type LiveOutage, type OddsFile, type StationsFile,
-  levelLabel, liftLabel, loadAlternatives, loadLive, loadOdds, loadStations, saveCache, loadCache,
+  levelLabel, liftLabel, loadAlternatives, loadBaseline, loadLive, loadOdds, loadStations, saveCache, loadCache,
 } from './lib/data'
 import { STALE_AFTER_MIN } from './lib/decide'
-import { ago, duration, nyClock, nyDateTime } from './lib/time'
-import { buildVerdict } from './lib/verdict'
+import { type Row, type Source, knownAt, startOf } from './lib/model'
+import { ago, duration, nyDateTime, nyWhen } from './lib/time'
+import { type Look, RELY_AT, buildPlan, buildVerdict, look } from './lib/verdict'
 import { LiftHistory, Scorecard } from './Scorecard'
 
 const REFRESH_MS = 60_000
 const REROUTE_CHOICES = [10, 20, 30, 45, 60]
+const WHEN_CHOICES = [
+  { min: 0, label: 'Now' },
+  { min: 60, label: 'In 1 hour' },
+  { min: 180, label: 'In 3 hours' },
+  { min: 360, label: 'In 6 hours' },
+  { min: 1440, label: 'This time tomorrow' },
+]
 const POSITIONS = [
   { id: 'street', label: 'Street' },
   { id: 'mezzanine', label: 'Mezzanine' },
   { id: 'platform', label: 'Platform' },
 ]
 
-type View = { name: 'home' } | { name: 'lift'; liftId: string; replay: boolean } | { name: 'about' } | { name: 'scorecard' }
+type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' }
 
 function readHash(): View {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''))
   const [kind, id, flag] = h.split('/')
-  if (kind === 'lift' && id) return { name: 'lift', liftId: id, replay: flag === 'replay' }
+  if (kind === 'replay' || flag === 'replay') return { name: 'replay', id: (kind === 'replay' && id) || null }
+  if (kind === 'lift' && id) return { name: 'lift', liftId: id }
   if (kind === 'about') return { name: 'about' }
   if (kind === 'scorecard') return { name: 'scorecard' }
   return { name: 'home' }
@@ -41,7 +50,7 @@ export default function App() {
   const [view, setView] = useState<View>(readHash)
   const [stations, setStations] = useState<StationsFile | null>(null)
   const [live, setLive] = useState<LiveFile | null>(null)
-  const [replay, setReplay] = useState<LiveFile | null>(null)
+  const [baseline, setBaseline] = useState<Row[] | null>(null)
   const [odds, setOdds] = useState<OddsFile | null>(null)
   const [liveError, setLiveError] = useState(false)
   const now = useNow()
@@ -66,20 +75,21 @@ export default function App() {
 
   useEffect(() => {
     loadStations().then(setStations, () => setStations(loadCache<StationsFile>('stations')))
-    fetch('/data/replay.json').then((r) => (r.ok ? r.json() : null)).then(setReplay, () => null)
     refresh()
     const t = setInterval(refresh, REFRESH_MS)
     return () => clearInterval(t)
   }, [refresh])
 
-  const go = (v: View) => {
-    location.hash = v.name === 'lift' ? `/lift/${v.liftId}${v.replay ? '/replay' : ''}` : v.name === 'home' ? '/' : `/${v.name}`
-  }
+  // Past outages are only needed once a lift is open, so the home page stays small.
+  const needsBaseline = view.name === 'lift' || view.name === 'replay'
+  useEffect(() => {
+    if (needsBaseline && !baseline) loadBaseline().then((b) => setBaseline(b.rows), () => setBaseline([]))
+  }, [needsBaseline, baseline])
 
   return (
     <div className="shell">
       <header className="top">
-        <a href="#/" className="brand" onClick={() => go({ name: 'home' })}>
+        <a href="#/" className="brand">
           Lift Odds
         </a>
         <nav className="toplinks">
@@ -95,18 +105,11 @@ export default function App() {
         ) : view.name === 'scorecard' ? (
           <Scorecard />
         ) : view.name === 'lift' ? (
-          <LiftScreen
-            liftId={view.liftId}
-            replay={view.replay}
-            stations={stations}
-            live={view.replay ? replay : live}
-            odds={odds}
-            now={view.replay && replay ? new Date(new Date(replay.checked_at).getTime() + 30_000) : now}
-            realNow={now}
-            liveError={!view.replay && liveError}
-          />
+          <LiftScreen key={view.liftId} liftId={view.liftId} stations={stations} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
+        ) : view.name === 'replay' ? (
+          <Replay id={view.id} stations={stations} baseline={baseline} />
         ) : (
-          <Home stations={stations} live={live} replay={replay} now={now} liveError={liveError} onPick={(id, r) => go({ name: 'lift', liftId: id, replay: r })} />
+          <Home stations={stations} live={live} now={now} liveError={liveError} />
         )}
       </main>
       <footer className="foot">
@@ -138,10 +141,8 @@ function allLifts(stations: StationsFile, live: LiveFile | null): LiftRow[] {
 function Home(props: {
   stations: StationsFile
   live: LiveFile | null
-  replay: LiveFile | null
   now: Date
   liveError: boolean
-  onPick: (liftId: string, replay: boolean) => void
 }) {
   const { stations, live, now } = props
   const [q, setQ] = useState(() => {
@@ -210,7 +211,7 @@ function Home(props: {
                 const o = outNow.get(l.id)
                 return (
                   <li key={l.id}>
-                    <button className={o ? 'lift out' : 'lift'} onClick={() => props.onPick(l.id, false)}>
+                    <button className={o ? 'lift out' : 'lift'} onClick={() => (location.hash = `/lift/${l.id}`)}>
                       <span className="lift-where">{liftLabel(l)}</span>
                       <span className="lift-meta">
                         {o ? <strong>✕ Out now</strong> : 'No reported outage'} · {l.l.join(' ')} · {l.id}
@@ -223,15 +224,13 @@ function Home(props: {
           </li>
         ))}
       </ul>
-      {props.replay && props.replay.out_now.length > 0 && (
-        <section className="replay-box">
-          <h2>Nothing broken near you?</h2>
-          <p>Try a replay of a real outage from our recording.</p>
-          <button className="secondary" onClick={() => props.onPick(props.replay!.out_now[0].lift, true)}>
-            Replay a real outage
-          </button>
-        </section>
-      )}
+      <section className="replay-box">
+        <h2>Nothing broken near you?</h2>
+        <p>Try a real outage from 2018. See what the sign said, what we would have said, and when the lift really came back.</p>
+        <button className="secondary" onClick={() => (location.hash = '/replay')}>
+          Replay a real outage
+        </button>
+      </section>
     </>
   )
 }
@@ -252,16 +251,18 @@ function DataAge({ checked, now, error }: { checked: Date | null; now: Date; err
 
 function LiftScreen(props: {
   liftId: string
-  replay: boolean
   stations: StationsFile
   live: LiveFile | null
   odds: OddsFile | null
+  baseline: Row[] | null
   now: Date
-  realNow: Date
-  liveError: boolean
+  liveError?: boolean
+  /** Set when this is a replay: the real outage being replayed. */
+  replay?: Row
 }) {
-  const { liftId, stations, live, odds, now } = props
+  const { liftId, stations, live, odds, baseline, now, replay } = props
   const lift = allLifts(stations, live).find((l) => l.id === liftId)
+  const [needInMin, setNeedInMin] = useState(0)
   const [position, setPosition] = useState<string | null>(null)
   const [reroute, setReroute] = useState<number | null>(null)
   const [noRoute, setNoRoute] = useState(false)
@@ -280,7 +281,12 @@ function LiftScreen(props: {
 
   return (
     <>
-      {props.replay && <p className="replay-banner" role="note">Replay, not live. A real outage from our recording, shown as it was at the time.</p>}
+      {replay && (
+        <p className="replay-banner" role="note">
+          Replay, not live. A real outage from {new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' }).format(now)}, as it
+          stood 30 minutes in. Our answer uses only outages from before this moment.
+        </p>
+      )}
       <p className="crumb">
         <a href="#/">← Stations</a>
       </p>
@@ -291,7 +297,7 @@ function LiftScreen(props: {
         {lift.l.join(' ')} · lift {lift.id}
         {lift.x ? ' · not run by NYC Transit' : ''}
       </p>
-      <DataAge checked={checked} now={now} error={props.liveError} />
+      {!replay && <DataAge checked={checked} now={now} error={props.liveError} />}
 
       {!outage ? (
         <section className="card">
@@ -306,10 +312,24 @@ function LiftScreen(props: {
               Out since {outage.since ? nyDateTime(new Date(outage.since)) : 'unknown'} ({outage.reason}).
             </p>
             <p>
-              Promised back: <strong>{outage.promised ? nyDateTime(new Date(outage.promised)) : 'no time given'}</strong>
+              Promised back: <strong>{outage.promised ? nyWhen(new Date(outage.promised), now) : 'no time given'}</strong>
             </p>
+            <Estimate look={look({ outage, odds, baseline, now })} now={now} checked={checked} />
           </section>
 
+          <fieldset className="choices">
+            <legend>When do you need this lift?</legend>
+            {WHEN_CHOICES.map((w) => (
+              <button key={w.min} aria-pressed={needInMin === w.min} onClick={() => setNeedInMin(w.min)}>
+                {w.label}
+              </button>
+            ))}
+          </fieldset>
+
+          {needInMin > 0 ? (
+            <Plan outage={outage} odds={odds} baseline={baseline} checked={checked} now={now} needInMin={needInMin} />
+          ) : (
+          <>
           <fieldset className="choices">
             <legend>Where are you?</legend>
             {POSITIONS.map((p) => (
@@ -331,7 +351,10 @@ function LiftScreen(props: {
             </button>
           </fieldset>
 
-          <Answer outage={outage} odds={odds} checked={checked} now={now} reroute={reroute} noRoute={noRoute} showMath={showMath} setShowMath={setShowMath} />
+          <Answer outage={outage} odds={odds} baseline={baseline} checked={checked} now={now} reroute={reroute} noRoute={noRoute} showMath={showMath} setShowMath={setShowMath} />
+          </>
+          )}
+          {replay && <Outcome row={replay} now={now} />}
         </>
       )}
 
@@ -367,7 +390,7 @@ function LiftScreen(props: {
         <p className="small">These are the MTA's own directions and can be out of date. Check them against signs at the station.</p>
       </section>
 
-      {lift.h && (
+      {lift.h && !replay && (
         <section className="card">
           <h2>This lift's last 12 months</h2>
           <p>
@@ -378,9 +401,9 @@ function LiftScreen(props: {
         </section>
       )}
 
-      {!props.replay && <LiftHistory liftId={lift.id} />}
+      {!replay && <LiftHistory liftId={lift.id} />}
 
-      <ShareLink liftId={lift.id} replay={props.replay} />
+      <ShareLink />
     </>
   )
 }
@@ -388,6 +411,7 @@ function LiftScreen(props: {
 function Answer(props: {
   outage: LiveOutage
   odds: OddsFile | null
+  baseline: Row[] | null
   checked: Date | null
   now: Date
   reroute: number | null
@@ -395,7 +419,7 @@ function Answer(props: {
   showMath: boolean
   setShowMath: (v: boolean) => void
 }) {
-  const v = buildVerdict({ outage: props.outage, odds: props.odds, checkedAt: props.checked, now: props.now, rerouteMin: props.reroute, noOtherRoute: props.noRoute })
+  const v = buildVerdict({ outage: props.outage, odds: props.odds, baseline: props.baseline, checkedAt: props.checked, now: props.now, rerouteMin: props.reroute, noOtherRoute: props.noRoute })
   const say = v.decision?.say ?? null
   const announce = useRef<string | null>(null)
   const [spoken, setSpoken] = useState('')
@@ -424,32 +448,26 @@ function Answer(props: {
       ) : v.block?.kind === 'too_little_data' ? (
         <>
           <p id="verdict-head" className="verdict-word"><span aria-hidden="true">ⓘ</span> Not enough history yet</p>
-          <p>{v.oddsNote}</p>
-          {v.promised && <p>The MTA promises it back at <strong>{nyClock(v.promised)}</strong>.</p>}
+          <p>{v.look.note}</p>
+          {v.look.promised && <p>The MTA promises it back {nyWhen(v.look.promised, props.now)}.</p>}
         </>
       ) : !v.decision ? (
         <>
-          <p id="verdict-head" className="verdict-word"><span aria-hidden="true">ⓘ</span> Choose how much longer your other way is</p>
+          <p id="verdict-head" className="big">Choose how much longer your other way is.</p>
           <p>Then we can compare waiting with leaving now.</p>
         </>
       ) : (
         <>
           <p id="verdict-head" className="verdict-word"><span aria-hidden="true">{icon}</span> {v.head}</p>
           <p className="verdict-body">{v.body}</p>
-          {v.widened && v.groupLabel && <p className="small">Based on the wider group "{v.groupLabel}", because the narrow group has fewer than 10 outages.</p>}
-          {v.usual && v.promised && (
-            <p>
-              The sign says {nyClock(v.promised)}. Of {v.usual.n} similar outages, {v.usual.backWithin60} were back within the next hour.
-            </p>
-          )}
+          <Basis look={v.look} />
           <button className="link" aria-expanded={props.showMath} onClick={() => props.setShowMath(!props.showMath)}>
             How we worked this out
           </button>
           {props.showMath && v.decision && (
             <div className="math">
               <p>
-                Out for {duration(v.elapsedMin)} so far. Similar outages: {v.groupLabel} ({v.n}). For every possible wait we add the
-                average minutes spent waiting to the chance it is still broken times the {props.reroute} extra minutes of the other way,
+                Out for {duration(v.look.elapsedMin)} so far. For every possible wait we add the average minutes spent waiting to the chance it is still broken times the {props.reroute} extra minutes of the other way,
                 and pick the smallest.
               </p>
               <p>
@@ -465,9 +483,9 @@ function Answer(props: {
   )
 }
 
-function ShareLink({ liftId, replay }: { liftId: string; replay: boolean }) {
+function ShareLink() {
   const [copied, setCopied] = useState(false)
-  const url = `${location.origin}${location.pathname}#/lift/${liftId}${replay ? '/replay' : ''}`
+  const url = location.href
   return (
     <p>
       <button
@@ -491,6 +509,150 @@ function ShareLink({ liftId, replay }: { liftId: string; replay: boolean }) {
   )
 }
 
+// ---------- What past outages say, in one card ----------
+
+function sourceText(s: Source) {
+  return s === 'recording' ? 'from our own recording' : 'recorded in 2018'
+}
+
+function Basis({ look: l }: { look: Look }) {
+  if (!l.odds) return null
+  return (
+    <p className="small">
+      Based on the {l.odds.n} most similar outages {sourceText(l.source)} that had also lasted this long
+      {l.odds.widened ? ', for any reason, because too few had the same one' : ''}.
+    </p>
+  )
+}
+
+/** The sign gives one time. Past outages give two: even odds, and when you can rely on it. */
+function Estimate({ look: l, now, checked }: { look: Look; now: Date; checked: Date | null }) {
+  const stale = !checked || (now.getTime() - checked.getTime()) / 60000 > STALE_AFTER_MIN
+  if (!l.odds || !l.half || stale) return null
+  return (
+    <div className="estimate">
+      <h3>What usually happens</h3>
+      <p>
+        Even chance it is back by <strong>{nyWhen(l.half, now)}</strong>.
+        {l.most && (
+          <>
+            {' '}{Math.round(RELY_AT * 100)}% chance by <strong>{nyWhen(l.most, now)}</strong>.
+          </>
+        )}
+      </p>
+      <Basis look={l} />
+    </div>
+  )
+}
+
+// ---------- "I need it later" ----------
+
+function Plan(props: { outage: LiveOutage; odds: OddsFile | null; baseline: Row[] | null; checked: Date | null; now: Date; needInMin: number }) {
+  const v = buildPlan({ outage: props.outage, odds: props.odds, baseline: props.baseline, checkedAt: props.checked, now: props.now, needInMin: props.needInMin })
+  const by = nyWhen(v.at, props.now)
+  const head = v.band === 'rely' ? 'PROBABLY BACK' : v.band === 'maybe' ? 'MAYBE. Have another way ready' : 'PLAN ANOTHER WAY'
+  const icon = v.band === 'rely' ? '✓' : v.band === 'maybe' ? '≈' : '➜'
+  const sign = v.signSaysBack === null ? 'The sign gives no time.' : v.signSaysBack ? 'The sign says it will be back by then.' : 'The sign says it will still be out.'
+  return (
+    <section className={`verdict ${v.band ?? 'none'}`} aria-labelledby="plan-head" aria-live="polite">
+      {v.block?.kind === 'stale' ? (
+        <>
+          <p id="plan-head" className="verdict-word"><span aria-hidden="true">⚠</span> No answer</p>
+          <p>Our data is too old to advise you. Check again before you travel.</p>
+        </>
+      ) : v.block?.kind === 'too_little_data' ? (
+        <>
+          <p id="plan-head" className="verdict-word"><span aria-hidden="true">ⓘ</span> Not enough history</p>
+          <p>{v.look.note}</p>
+          <p>{sign}</p>
+        </>
+      ) : v.block?.kind === 'planned_work' ? (
+        <>
+          <p id="plan-head" className="verdict-word"><span aria-hidden="true">{icon}</span> {head}</p>
+          <p className="verdict-body">This is planned work, so it follows a schedule. {sign} Schedules can slip.</p>
+        </>
+      ) : (
+        <>
+          <p id="plan-head" className="verdict-word"><span aria-hidden="true">{icon}</span> {head}</p>
+          <p className="verdict-body">
+            {Math.round((v.chance ?? 0) * 100)}% chance it is back by {by}. {v.back} of {v.look.odds?.n} similar lifts were.
+          </p>
+          <p>{sign}</p>
+          {v.band === 'rely' && <p>Check again before you leave. About 1 time in 20 we are wrong here.</p>}
+          <Basis look={v.look} />
+        </>
+      )}
+    </section>
+  )
+}
+
+// ---------- Replay: a real 2018 outage the model never learned from ----------
+
+/** The backtest learned from outages before this moment, so every outage after it is a fair test. */
+const UNSEEN_FROM = Date.UTC(2018, 3, 16)
+const ARRIVE_AFTER_MIN = 30
+
+function Replay({ id, stations, baseline }: { id: string | null; stations: StationsFile; baseline: Row[] | null }) {
+  const pool = useMemo(() => {
+    const known = new Set(stations.lifts.map((l) => l.id))
+    return (baseline ?? []).filter((r) => r[2] > ARRIVE_AFTER_MIN && known.has(r[4].split('@')[0]) && startOf(r[4]).getTime() >= UNSEEN_FROM)
+  }, [stations, baseline])
+  const row = pool.find((r) => r[4] === id)
+  const another = useCallback(() => {
+    const next = pool[Math.floor(Math.random() * pool.length)]
+    if (next) location.replace(`#/replay/${next[4]}`)
+  }, [pool])
+  useEffect(() => {
+    if (!row) another()
+  }, [row, another])
+  const now = useMemo(() => (row ? new Date(startOf(row[4]).getTime() + ARRIVE_AFTER_MIN * 60000) : null), [row])
+  const known = useMemo(() => (baseline && now ? knownAt(baseline, now) : null), [baseline, now])
+
+  if (baseline && !pool.length) return <p>The replay could not be loaded. <a href="#/">Back to stations</a></p>
+  if (!row || !now) return <p role="status">Finding an outage…</p>
+  const lift = stations.lifts.find((l) => l.id === row[4].split('@')[0])!
+  const start = startOf(row[4])
+  const live: LiveFile = {
+    checked_at: now.toISOString(),
+    planned: [],
+    out_now: [{
+      lift: lift.id, station: lift.s, lines: lift.l.join('/'), serving: lift.t, reason: row[0], since: start.toISOString(),
+      promised: row[1] === null ? null : new Date(start.getTime() + row[1] * 60000).toISOString(),
+    }],
+  }
+  return (
+    <>
+      <LiftScreen key={row[4]} liftId={lift.id} stations={stations} live={live} odds={null} baseline={known} now={now} replay={row} />
+      <p>
+        <button className="secondary" onClick={another}>Replay another of {pool.length.toLocaleString('en-US')} outages</button>
+      </p>
+    </>
+  )
+}
+
+function Outcome({ row, now }: { row: Row; now: Date }) {
+  const [open, setOpen] = useState(false)
+  const back = new Date(startOf(row[4]).getTime() + row[2] * 60000)
+  const early = row[1] === null ? null : row[1] - row[2]
+  return (
+    <section className="card outcome">
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Hide what really happened' : 'Show what really happened'}
+      </button>
+      {open && (
+        <div role="status">
+          <p className="big">It came back {nyWhen(back, now)}, {duration(row[2] - ARRIVE_AFTER_MIN)} after you got there.</p>
+          {early !== null && (
+            <p>
+              {Math.abs(early) < 5 ? 'The sign was right.' : early > 0 ? `That was ${duration(early)} before the sign said.` : `That was ${duration(-early)} after the sign said.`}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // ---------- About ----------
 
 function About({ odds }: { odds: OddsFile | null }) {
@@ -505,14 +667,22 @@ function About({ odds }: { odds: OddsFile | null }) {
         for two checks in a row, we count it as back. That gives us what was promised and when each lift really came back.
       </p>
       <p>
-        For a lift that is out now, we look at similar past outages (same reason, similar promised length) and work out the chance
-        it is back within each minute of the next hour. We compare waiting with your other way and pick the plan that loses the
-        least time on average.
+        For a lift that is out now, we find the 50 most similar past outages that had also lasted this long: same reason, closest
+        promised length. How many of those were back in 10 minutes, or 3 hours, gives the chance for yours.
+      </p>
+      <ul>
+        <li><strong>If you need it now,</strong> we compare waiting with your other way and pick the plan that loses the least time on average.</li>
+        <li><strong>If you need it later,</strong> we say "probably back" only at {Math.round(RELY_AT * 100)}% or more. Below that, we tell you to have another way ready.</li>
+      </ul>
+      <p>
+        Our own recording began in December 2026. Until it holds 50 outages like yours, we use 3,333 outages that Jeremia Kimelman
+        recorded the same way in 2018 (<a href="https://www.jeremiak.com/blog/mta-elevator-estimated-return/">source</a>, CC BY 4.0).
+        The <a href="#/scorecard">scorecard</a> shows how well that works and why we think it still holds.
       </p>
       <h2>When we give no verdict</h2>
       <ul>
         <li>Our data is more than {STALE_AFTER_MIN} minutes old.</li>
-        <li>We have fewer than 10 similar outages. We then show the MTA promise only.</li>
+        <li>Fewer than 10 similar lifts were ever out this long. We then show the MTA promise only.</li>
         <li>There is no other step-free way.</li>
       </ul>
       {odds && (

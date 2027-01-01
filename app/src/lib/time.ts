@@ -12,6 +12,14 @@ export function nyDateTime(d: Date): string {
   }).format(d)
 }
 
+/** A clock time, with the day only when it is not today: "3:10 PM", "3:10 PM tomorrow", "Mon, Jan 4, 3:10 PM". */
+export function nyWhen(d: Date, now: Date): string {
+  const day = (x: Date) => new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeZone: NY }).format(x)
+  if (day(d) === day(now)) return nyClock(d)
+  if (day(d) === day(new Date(now.getTime() + 86_400_000))) return `${nyClock(d)} tomorrow`
+  return nyDateTime(d)
+}
+
 export function ago(from: Date, now: Date): string {
   const s = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000))
   if (s < 60) return `${s} seconds ago`

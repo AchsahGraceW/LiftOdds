@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { type HistoryRecord, type ScorecardFile, loadHistory, loadScorecard } from './lib/data'
+import { Evidence } from './Evidence'
 import { duration, nyDateTime } from './lib/time'
 
 const METHOD_NAMES = { liftodds: 'Lift Odds', sign: 'Trust the sign', overall: 'Overall average' } as const
@@ -14,8 +15,10 @@ export function Scorecard() {
   return (
     <>
       <h1>Scorecard: how often our odds were right</h1>
+      <Evidence />
+      <h2>Live forecasts since December 2026</h2>
       <p>
-        When a lift goes out, we save our chance it is back within 1 hour, 3 hours and by the promised time, before we know
+        When a lift goes out, we save our chance it is back within 1, 3 and 6 hours and by the promised time, before we know
         the answer. Each forecast is written once and never changed. Then we check what happened, including when we were
         wrong.
       </p>
@@ -23,8 +26,8 @@ export function Scorecard() {
         <section className="card">
           <p className="big">No forecasts have been checked yet.</p>
           <p>
-            The recorder needs finished outages before forecasts can be scored. This page fills in by itself every 3 hours.
-            We will not show numbers we do not have.
+            A forecast is scored once its time has passed. This part fills in by itself every 3 hours. We will not show
+            numbers we do not have.
           </p>
         </section>
       ) : (
