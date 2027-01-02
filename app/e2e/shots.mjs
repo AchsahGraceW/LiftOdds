@@ -2,14 +2,16 @@
 //   npm run build && npx vite preview --port 4173     (in one terminal)
 //   node e2e/shots.mjs ../data/recording/public/live.json            (all of them)
 //   node e2e/shots.mjs ../data/recording/public/live.json forecast   (only the ones you name)
+//   node e2e/shots.mjs https://lift-odds.amplify.app                 (README pictures, from the live site as it is)
 // Writes public/shots/ (home page), docs/screenshots/ (README), the app icons and the share image.
 import { chromium } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-const live = readFileSync(process.argv[2], 'utf8')
+const site = process.argv[2].startsWith('https://') ? process.argv[2] : null
+const live = site ? null : readFileSync(process.argv[2], 'utf8')
 const only = process.argv.slice(3)
 const skip = (name) => only.length > 0 && !only.includes(name)
-const age = (Date.now() - Date.parse(JSON.parse(live).checked_at)) / 60_000
+const age = site ? 0 : (Date.now() - Date.parse(JSON.parse(live).checked_at)) / 60_000
 if (age > 8) throw new Error(`The feed file is ${Math.round(age)} minutes old. The app rightly gives no answer from it. Run scripts/record_local.py first.`)
 const pub = new URL('../public/', import.meta.url)
 const out = new URL('shots/', pub)
@@ -19,13 +21,13 @@ const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'm
 
 async function open(path, viewport, deviceScaleFactor) {
   const page = await browser.newPage({ viewport, deviceScaleFactor, serviceWorkers: 'block' })
-  await page.route('**/data/live.json', (r) => r.fulfill({ contentType: 'application/json', body: live }))
-  await page.goto(`http://localhost:4173${path}`)
+  if (!site) await page.route('**/data/live.json', (r) => r.fulfill({ contentType: 'application/json', body: live }))
+  await page.goto(`${site ?? 'http://localhost:4173'}${path}`)
   return page
 }
 
 async function shot(name, path, top, before) {
-  if (skip(name)) return
+  if (site || skip(name)) return
   const page = await open(path, { width: 390, height: 760 }, 1.5)
   const el = page.locator(top).first()
   await el.waitFor()
@@ -54,13 +56,15 @@ async function doc(name, path, ready, top, before, viewport = { width: 412, heig
   await page.waitForLoadState('networkidle')
   await before?.(page)
   if (top) await page.locator(top).first().evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 20))
+  // Check these words against the alt text in README.md too.
+  console.log(`${name}: ${(await page.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 160)}`)
   await page.screenshot({ path: new URL(`${name}.png`, docs).pathname.replace(/^\/(\w:)/, '$1') })
   await page.close()
 }
 
 /** Pictures drawn here rather than in the app: the icons and the link preview. */
 async function draw(name, width, height, html) {
-  if (skip(name)) return
+  if (site || skip(name)) return
   const page = await browser.newPage({ viewport: { width, height } })
   const font = readFileSync(new URL('../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', import.meta.url)).toString('base64')
   await page.setContent(`<style>@font-face{font-family:G;src:url(data:font/woff2;base64,${font});font-weight:100 900}*{box-sizing:border-box;margin:0}body{font-family:G;background:#ffc21a;color:#111}</style>${html}`)
@@ -93,6 +97,11 @@ await Promise.all([
   doc('station', '/station/98', '.card'),
   doc('scorecard', '/scorecard', '.card'),
   doc('cities', '/cities', '.cities', null, undefined, { width: 1280, height: 1180 }),
+  doc('boston', '/cities/boston', '.hours', '.outages > li:has(.hours)'),
+  doc('way-round', '/cities/boston', '.way', '.outages > li:has(.way + p, .way):has-text("We checked")', (p) => p.locator('.outages > li', { hasText: 'We checked' }).first().locator('summary').click()),
+  doc('live-marks', '/cities/boston', '#live-score', 'section:has(> #live-score)'),
+  doc('weakest', '/cities/boston', '#weakest', 'section:has(> #weakest)'),
+  doc('staff-card', '/cities/vienna', '.outages', null, (p) => p.getByRole('button', { name: /Card for station staff/ }).last().click()),
   doc('replay', '/replay/EL235@20180416T1650Z', '.outcome', '.outcome', (p) => p.getByRole('button', { name: 'Show what really happened' }).click()),
 ])
 await Promise.all([
