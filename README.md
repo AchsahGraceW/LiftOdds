@@ -55,6 +55,10 @@ Where there is no sign to check, the odds can be the only answer a rider has. So
 
 The best clue is the clock: a lift that broke after midnight was typically out 5.2 hours, one that broke at 9 AM 2 hours. The other seven cities have no past outages we could learn from, so we record them. A city gets odds by itself after 50 recorded outages. Until then the app says it does not know.
 
+**The way round can be broken too.** When a lift is out, Boston tells riders another step-free way, and that way often needs another lift. In 2026 it did so 1,820 times, and **124 times that other lift was on the broken list as well**, about once every three days. So the app reads each way round, checks every lift it needs, and warns the rider before they set off.
+
+The odds outside New York are marked in the open as well. The job saves the first odds for each outage before anyone knows how it ends, and marks them a day later, good or bad.
+
 Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhancement`.
 
 > Not affiliated with the MTA. Data obtained from MTA servers and stored on our own. No location, account or tracking data is collected.
@@ -80,11 +84,12 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 4 | Step-free route engine | Level B engine and tests done; 383 of 398 lifts matched to a platform side. Level A (rider picks extra minutes) ships with the screens. The 20-route MTA planner check is in `data/route_check.md` and needs filling in by hand |
 | 5 | Wait-or-go decision | Done: `decide()`, safety rules and hand-written wording, all in the browser; the plan's three worked examples and every required property have tests |
 | 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). The migration is run for real in every test run, in Postgres built for Node (PGlite): the public can only read, and a saved forecast cannot be changed. Live on Amplify, where the settle job fills every table |
-| 7 | Screens | Done: home, lift forecast for the whole city, check my trip (there and back, plus booked work), lift (now, later, exact time), reminder, card for station staff, station records, replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
+| 7 | Screens | Done: home, lift forecast for the whole city, check my trip (there and back, plus booked work), lift (now, later, exact time), reminder, card for station staff (in the language of the city), station records, replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
 | 8 | Public scorecard | Done: the test on real outages, then live forecasts that use only what was known when the lift broke, saved once and scored against "trust the sign" and "overall average" |
 | 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
-| 10 | Testing and hardening | Done: 108 Python tests, 114 unit tests, 60 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
-| + | Other cities | Done: eight readers, a job that records and learns, Boston tested on all of 2026, pages for every city. The job is ready in `infra/` and starts with the next `sam deploy`; until then the site shows its bundled copy of 2 January, with its age |
+| 10 | Testing and hardening | Done: 121 Python tests, 119 unit tests, 64 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
+| + | Other cities | Done: eight readers, a job that records and learns, Boston tested on all of 2026, pages for every city. The job has run on AWS every 15 minutes since 2 January 2027 |
+| + | Ways round, live marks, weakest lifts, staff card in French and German | Built and tested. The marks start with the next `sam deploy`, and the pages go live with the next production deploy |
 | 11 | Submission | Article, video script and checklist in `docs/submission/`. `[[FILL]]` marks what still needs the video, the bill or a real rider |
 
 ## Layout
