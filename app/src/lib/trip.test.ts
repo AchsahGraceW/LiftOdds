@@ -77,5 +77,6 @@ it('lists booked work at the rider\'s stations only, soonest first, one entry pe
 })
 
 it('adds up breakdowns only for lifts with a history', () => {
-  expect(breakdowns(lifts)).toEqual({ lifts: 2, total: 42 })
+  expect(breakdowns(lifts)).toEqual({ lifts: 2, total: 42, worst: lifts[0] })
+  expect(breakdowns([lifts[2]])).toEqual({ lifts: 0, total: 0, worst: null })
 })

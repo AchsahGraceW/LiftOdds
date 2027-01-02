@@ -99,22 +99,25 @@ export interface PlanView {
   look: Look
 }
 
+/** The answer for one moment, from a look already taken. The map, the lift page and the trip check
+ *  all use this, so they cannot disagree. null = too few similar outages to say. */
+export function bandAt(l: Look, now: Date, at: Date): { band: Band | null; chance: number | null; signSaysBack: boolean | null } {
+  const signSaysBack = l.promised ? l.promised.getTime() <= at.getTime() : null
+  // Planned work follows its schedule, and schedules slip, so never "rely on it".
+  if (l.planned) return { band: signSaysBack ? 'maybe' : 'unlikely', chance: null, signSaysBack }
+  if (!l.odds) return { band: null, chance: null, signSaysBack }
+  const chance = l.odds.chance((at.getTime() - now.getTime()) / 60000)
+  return { band: chance >= RELY_AT ? 'rely' : chance >= 0.5 ? 'maybe' : 'unlikely', chance, signSaysBack }
+}
+
 export function buildPlan(x: Ask & { checkedAt: Date | null; needInMin: number }): PlanView {
   const l = look(x)
   const at = new Date(x.now.getTime() + x.needInMin * 60000)
-  const signSaysBack = l.promised ? l.promised.getTime() <= at.getTime() : null
+  const { band, chance, signSaysBack } = bandAt(l, x.now, at)
   const base = { at, chance: null, back: 0, signSaysBack, look: l }
   const ageMin = x.checkedAt ? (x.now.getTime() - x.checkedAt.getTime()) / 60000 : Infinity
   if (!(ageMin <= STALE_AFTER_MIN)) return { ...base, block: { kind: 'stale', ageMin }, band: null }
-  // Planned work follows its schedule, and schedules slip, so never "rely on it".
-  if (l.planned) return { ...base, block: { kind: 'planned_work', until: x.outage.promised }, band: signSaysBack ? 'maybe' : 'unlikely' }
+  if (l.planned) return { ...base, block: { kind: 'planned_work', until: x.outage.promised }, band }
   if (!l.odds) return { ...base, block: { kind: 'too_little_data', note: l.note ?? '' }, band: null }
-  const chance = l.odds.chance(x.needInMin)
-  return {
-    ...base,
-    block: null,
-    chance,
-    back: l.odds.back(x.needInMin),
-    band: chance >= RELY_AT ? 'rely' : chance >= 0.5 ? 'maybe' : 'unlikely',
-  }
+  return { ...base, block: null, chance, back: l.odds.back(x.needInMin), band }
 }

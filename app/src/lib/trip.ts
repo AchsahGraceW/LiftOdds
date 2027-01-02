@@ -70,6 +70,10 @@ const RANK = { unlikely: 0, unknown: 1, maybe: 2, rely: 3, clear: 4 }
 
 const time = (s: string | null, missing: number) => (s ? new Date(s).getTime() : missing)
 
+/** The booked work, if any, that closes a lift for someone who needs it at this time. */
+export const bookedAt = (booked: LiveOutage[], at: Date): LiveOutage | null =>
+  booked.find((b) => time(b.since, -Infinity) <= at.getTime() + NEED_FOR_MIN * 60000 && time(b.promised, Infinity) > at.getTime()) ?? null
+
 export function checkTrip(x: {
   trip: Trip
   lifts: LiftRow[]
@@ -93,7 +97,7 @@ export function checkTrip(x: {
       const booked = live.planned.filter((o) => o.lift === lift.id)
       const legs = times.map(({ way, min }): Leg => {
         const at = new Date(now.getTime() + min * 60000)
-        const hit = booked.find((b) => time(b.since, -Infinity) <= at.getTime() + NEED_FOR_MIN * 60000 && time(b.promised, Infinity) > at.getTime()) ?? null
+        const hit = bookedAt(booked, at)
         if (hit) return { way, at, band: 'unlikely', plan: null, booked: hit }
         if (!outage) return { way, at, band: 'rely', plan: null, booked: null }
         // Needed now and out now: no odds are needed to say it is out.
@@ -131,7 +135,11 @@ export function bookedAhead(stops: string[], lifts: LiftRow[], live: LiveFile | 
 }
 
 /** Breakdowns in the last 12 months across these lifts, for lifts the MTA reports on. */
-export function breakdowns(lifts: LiftRow[]): { lifts: number; total: number } {
-  const known = lifts.filter((l) => l.h)
-  return { lifts: known.length, total: known.reduce((n, l) => n + l.h![0], 0) }
+export function breakdowns(lifts: LiftRow[]): { lifts: number; total: number; worst: LiftRow | null } {
+  const known = lifts.filter((l) => l.h && !l.x)
+  return {
+    lifts: known.length,
+    total: known.reduce((n, l) => n + l.h![0], 0),
+    worst: known.reduce<LiftRow | null>((w, l) => (l.h![0] > (w?.h?.[0] ?? 0) ? l : w), null),
+  }
 }
