@@ -131,8 +131,19 @@ The recorder runs on an EventBridge Scheduler schedule created by the stack.
 ```bash
 aws scheduler get-schedule --name RecorderFunctionEveryMinute --query State   # should be ENABLED
 aws scheduler get-schedule --name SettleFunctionEvery3Hours --query State
+aws scheduler get-schedule --name CitiesFunctionEvery15Minutes --query State
 sam deploy                                        # recreates it if it was changed or deleted
 ```
+
+## The other cities
+
+One Lambda (`jobs/world.py`) reads eight public lists every 15 minutes, writes `public/cities.json`, and keeps its own record in `cities/recording.json`.
+
+- **One feed fails:** that city keeps its last good list, shown with its age. Its odds disappear after an hour. The job prints the error for each feed in its log.
+- **Most feeds fail, or the job does, for an hour:** the `CitiesErrorsAlarm` goes off.
+- **A city gets odds by itself** after 50 finished outages in our recording. They are labelled as early and untested. Test them the way `scripts/build_cities.py` tests Boston before saying more.
+- **`cities/recording.json` cannot be rebuilt.** Versions from the last 7 days are kept in the bucket. Do not delete it to "reset" a city; remove that city's key instead.
+- **Refresh Boston's year** about once a month: run `scripts/build_cities.py --download`, then the same script with no options, run the tests, commit, and redeploy the stack and the site.
 
 ## Roll back the site
 
@@ -166,25 +177,28 @@ While it is paused, the main answer still works: it reads only static files. Onl
 | Flight mode | The last answer with its age | `e2e/hardening.spec.ts` offline |
 | A page crashes | "This page broke", and what to do at the station. Other pages still work | `e2e/hardening.spec.ts` crash; broken feed row |
 | The map file is missing | The forecast list still gives every answer | `e2e/forecast.spec.ts` lost map |
+| One city's feed stops or sends a web page | Its last good list with its age, and no odds after an hour. Never "all lifts working" | `tests/test_world.py` failing feed; `tests/test_cities.py` unreadable answer; `e2e/cities.spec.ts` old list |
+| The list of other cities is missing | The tested evidence stays, and the home page has no gap | `e2e/cities.spec.ts` no list |
 | Code tries to contact another site | The browser refuses | `e2e/hardening.spec.ts` only talk to us |
 
 Still to check by hand on a real phone: the main task with slow 3G simulated, with TalkBack or VoiceOver on, and with your eyes closed.
 
 ## Costs, and what limits them
 
-An AWS Budget only sends an email. It does not stop spending, so the limits are in the services themselves. Prices are for us-east-1, read from the AWS price list on 2 January 2027. Everything together is about **$0.70 a month**.
+An AWS Budget only sends an email. It does not stop spending, so the limits are in the services themselves. Prices are for us-east-1, read from the AWS price list on 2 January 2027. Everything together is about **$0.73 a month**.
 
 | Part | Use in a month | Cost | What stops it growing |
 |---|---|---|---|
 | Amplify Basic plan | Site, builds, Postgres | $0 | The plan has no overage: it pauses at 5 vCPU-hours, 100 GB, 1M requests or 100 BCU-hours |
 | CloudFront flat-rate **Free** plan | `live.json` and the other public files | $0 | No overage charges, whatever the traffic |
 | S3 writes | About 136,500 | $0.68 | One run a minute, one run at a time (`ReservedConcurrentExecutions: 1`), no retries |
+| S3 writes, other cities | About 5,800 | $0.03 | One run every 15 minutes, one at a time, no retries |
 | S3 reads | The settle job reads each file once | $0.02 | The summary in `state/polls.json.gz` |
 | S3 storage | Well under 1 GB | $0 | The plan's 5 GB of S3 credit |
-| Lambda, Scheduler, logs, alarms | About 43,400 runs | $0 | Inside the always-free amounts; logs are kept 14 days |
+| Lambda, Scheduler, logs, alarms | About 46,300 runs | $0 | Inside the always-free amounts; logs are kept 14 days |
 
 - **Use only the Free CloudFront plan.** The paid ones cannot be cancelled inside the month. An account can have 3 Free plans.
 - The Free plan refuses a distribution that has a cheaper `PriceClass`, a custom cache policy, a custom headers policy, or a firewall rule that looks at the address. The error only says "not eligible for this subscription tier".
 - The plan needs the firewall (`PublicFirewall`) and pays for it. Without the plan, the firewall alone costs about $5 a month, so delete both or neither.
-- A small CloudFront function (`PublicFilesOnly`) lets through our five public files and answers 404 for every other address, so nobody can run up S3 reads by asking for made-up names.
+- A small CloudFront function (`PublicFilesOnly`) lets through our six public files and answers 404 for every other address, so nobody can run up S3 reads by asking for made-up names.
 - Before submitting, check `aws amplifygen3 app get --app lift-odds` and keep at least half of each allowance for the judging period.
