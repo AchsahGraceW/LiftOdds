@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import {
   type LiftRow, type LiveFile, type LiveOutage, type OddsFile, type StationsFile,
@@ -6,17 +6,20 @@ import {
 } from './lib/data'
 import { STALE_AFTER_MIN } from './lib/decide'
 import { type Row, type Source, knownAt, startOf } from './lib/model'
-import { go, listen } from './lib/nav'
+import { focusPage, go, listen } from './lib/nav'
 import { stationsOf } from './lib/places'
 import { useSaved } from './lib/saved'
 import { duration, nyDateTime, nyWhen } from './lib/time'
 import { type Look, RELY_AT, buildPlan, buildVerdict, look } from './lib/verdict'
 import { type Trip, EMPTY_TRIP, parseTrip, tripPath } from './lib/trip'
+import { Broken } from './Broken'
+import { ForecastScreen } from './Forecast'
 import { Icon, type IconName, LiftScene } from './Icons'
 import { LiftHistory, Scorecard } from './Scorecard'
 import { DataAge, Lines, ShareLink } from './Shared'
 import { Showcase } from './Showcase'
 import { StationScreen, StationsScreen } from './Station'
+import { Remind, StaffCard, TimeBar } from './Tools'
 import { TripScreen } from './Trip'
 
 const REFRESH_MS = 60_000
@@ -34,7 +37,7 @@ const POSITIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'platform', label: 'Platform', icon: 'platform' },
 ]
 
-type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip } | { name: 'station'; id: string; line: string | null } | { name: 'stations' }
+type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip } | { name: 'station'; id: string; line: string | null } | { name: 'stations' } | { name: 'forecast' }
 
 function readPath(): View {
   const [kind, id, flag, more] = decodeURI(location.pathname).slice(1).split('/')
@@ -43,6 +46,7 @@ function readPath(): View {
   if (kind === 'lift' && id) return { name: 'lift', liftId: id }
   if (kind === 'station' && id) return { name: 'station', id, line: flag || null }
   if (kind === 'stations') return { name: 'stations' }
+  if (kind === 'forecast') return { name: 'forecast' }
   if (kind === 'about') return { name: 'about' }
   if (kind === 'scorecard') return { name: 'scorecard' }
   return { name: 'home' }
@@ -89,25 +93,35 @@ export default function App() {
   }, [refresh])
 
   // Past outages are only needed once a lift is open, so the home page stays small.
-  const needsBaseline = view.name === 'lift' || view.name === 'replay' || view.name === 'trip' || view.name === 'station'
+  const needsBaseline = view.name === 'lift' || view.name === 'replay' || view.name === 'trip' || view.name === 'station' || view.name === 'forecast'
   useEffect(() => {
     if (needsBaseline && !baseline) loadBaseline().then((b) => setBaseline(b.rows), () => setBaseline([]))
   }, [needsBaseline, baseline])
 
+  // Each page names itself in the tab, so screen reader users and open tabs can tell them apart.
+  useEffect(() => {
+    const h1 = document.querySelector('#main h1')?.textContent
+    const title = view.name === 'home' || !h1 ? 'Lift Odds: will the subway lift be back in time?' : `${h1} · Lift Odds`
+    if (document.title !== title) document.title = title
+  })
+
   return (
     <div className="shell">
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusPage() }}>Skip to the page</a>
       <header className="top">
         <a href="/" className="brand">
           <Icon name="lift" />
           Lift Odds
         </a>
         <nav className="toplinks">
+          <a href="/forecast">Forecast</a>
           <a href="/stations">Stations</a>
           <a href="/scorecard">Scorecard</a>
           <a href="/about">How it works</a>
         </nav>
       </header>
-      <main id="main" className={view.name === 'home' ? 'page wide' : 'page'}>
+      <main id="main" tabIndex={-1} className={view.name === 'home' || view.name === 'forecast' ? 'page wide' : 'page'}>
+        <Broken key={view.name}>
         {!stations ? (
           <p role="status">Loading lifts…</p>
         ) : view.name === 'about' ? (
@@ -116,6 +130,8 @@ export default function App() {
           <Scorecard />
         ) : view.name === 'lift' ? (
           <LiftScreen key={view.liftId} liftId={view.liftId} stations={stations} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
+        ) : view.name === 'forecast' ? (
+          <ForecastScreen lifts={lifts} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
         ) : view.name === 'station' ? (
           <StationScreen key={view.id} id={view.id} line={view.line} lifts={lifts} live={live} odds={odds} baseline={baseline} now={now} liveError={liveError} />
         ) : view.name === 'stations' ? (
@@ -127,9 +143,10 @@ export default function App() {
         ) : (
           <Home stations={stations} live={live} now={now} liveError={liveError} />
         )}
+        </Broken>
       </main>
       <footer className="foot">
-        <p>Not affiliated with the MTA. Lift data obtained from MTA servers.</p>
+        <p>Not affiliated with the MTA. Lift data obtained from MTA servers and sent to you from ours, so it may not be real time.</p>
         <p>No location, account or tracking data is collected.</p>
         <p>
           Someone trapped in a lift: use the lift's emergency button or call <a href="tel:911">911</a>.
@@ -198,10 +215,10 @@ function Home(props: {
         <strong>Find a reliable station</strong>
         <span>See whose lifts break most, and what is nearby.</span>
       </button>
-      <button className="tile" onClick={() => go('/replay')}>
-        <Icon name="replay" />
-        <strong>Replay a real outage</strong>
-        <span>See the sign, our answer, and what really happened.</span>
+      <button className="tile" onClick={() => go('/forecast')}>
+        <Icon name="forecast" />
+        <strong>See the lift forecast</strong>
+        <span>The whole city on one map, for the next 24 hours.</span>
       </button>
       <button className="tile" onClick={() => go('/scorecard')}>
         <Icon name="score" />
@@ -315,7 +332,8 @@ function LiftScreen(props: {
 }) {
   const { liftId, stations, live, odds, baseline, now, replay } = props
   const lift = allLifts(stations, live).find((l) => l.id === liftId)
-  const [needInMin, setNeedInMin] = useState(0)
+  const [need, setNeed] = useState<{ inMin: number } | { at: Date }>({ inMin: 0 })
+  const [revealed, setRevealed] = useState(false)
   const [position, setPosition] = useState<string | null>(null)
   const [reroute, setReroute] = useState<number | null>(null)
   const [noRoute, setNoRoute] = useState(false)
@@ -331,6 +349,9 @@ function LiftScreen(props: {
   const outage: LiveOutage | undefined = live?.out_now.find((o) => o.lift === liftId)
   const planned = live?.planned.filter((o) => o.lift === liftId) ?? []
   const checked = live ? new Date(live.checked_at) : null
+  const stale = !checked || (now.getTime() - checked.getTime()) / 60000 > STALE_AFTER_MIN
+  const needInMin = 'at' in need ? Math.max(0, (need.at.getTime() - now.getTime()) / 60000) : need.inMin
+  const view = outage && look({ outage, odds, baseline, now })
 
   return (
     <>
@@ -370,21 +391,35 @@ function LiftScreen(props: {
               <span>Promised back</span>
               <strong>{outage.promised ? nyWhen(new Date(outage.promised), now) : 'no time given'}</strong>
             </p>
-            <Estimate look={look({ outage, odds, baseline, now })} now={now} checked={checked} />
+            {view && <Estimate look={view} now={now} checked={checked} />}
           </section>
 
           <fieldset className="choices">
             <legend>When do you need this lift?</legend>
             {WHEN_CHOICES.map((w) => (
-              <button key={w.min} aria-pressed={needInMin === w.min} onClick={() => setNeedInMin(w.min)}>
+              <button key={w.min} aria-pressed={'inMin' in need && need.inMin === w.min} onClick={() => setNeed({ inMin: w.min })}>
                 <Icon name={w.icon} />
                 {w.label}
               </button>
             ))}
           </fieldset>
+          {view?.odds && !stale && (
+            <TimeBar
+              look={view} now={now} at={new Date(now.getTime() + needInMin * 60000)}
+              onPick={(at) => setNeed(at <= now ? { inMin: 0 } : { at })}
+              real={replay && revealed ? backAt(replay) : null}
+            />
+          )}
 
           {needInMin > 0 ? (
-            <Plan outage={outage} odds={odds} baseline={baseline} checked={checked} now={now} needInMin={needInMin} />
+            <Plan outage={outage} odds={odds} baseline={baseline} checked={checked} now={now} needInMin={needInMin}>
+              {!replay && (
+                <Remind
+                  at={new Date(now.getTime() + needInMin * 60000)} now={now} path={`/lift/${lift.id}`}
+                  title={`Check the lift at ${lift.s}`} note={`${liftLabel(lift)} (${lift.id}) was out when you looked. See if it is back before you leave.`}
+                />
+              )}
+            </Plan>
           ) : (
           <>
           <fieldset className="choices">
@@ -413,9 +448,11 @@ function LiftScreen(props: {
           <Answer outage={outage} odds={odds} baseline={baseline} checked={checked} now={now} reroute={reroute} noRoute={noRoute} showMath={showMath} setShowMath={setShowMath} />
           </>
           )}
-          {replay && <Outcome row={replay} now={now} />}
+          {replay && <Outcome row={replay} now={now} open={revealed} setOpen={setRevealed} />}
         </>
       )}
+
+      {!replay && <StaffCard lift={lift} position={position} />}
 
       {planned.length > 0 && (
         <section className="card">
@@ -563,7 +600,7 @@ function Basis({ look: l }: { look: Look }) {
   return (
     <p className="small">
       Based on the {l.odds.n} most similar outages {sourceText(l.source)} that had also lasted this long
-      {l.odds.widened ? ', for any reason, because too few had the same one' : ''}.
+      {l.odds.widened ? ', for any reason, because too few had the same one' : ''}. All the others count a little too.
     </p>
   )
 }
@@ -594,7 +631,7 @@ function Estimate({ look: l, now, checked }: { look: Look; now: Date; checked: D
 
 // ---------- "I need it later" ----------
 
-function Plan(props: { outage: LiveOutage; odds: OddsFile | null; baseline: Row[] | null; checked: Date | null; now: Date; needInMin: number }) {
+function Plan(props: { outage: LiveOutage; odds: OddsFile | null; baseline: Row[] | null; checked: Date | null; now: Date; needInMin: number; children?: ReactNode }) {
   const v = buildPlan({ outage: props.outage, odds: props.odds, baseline: props.baseline, checkedAt: props.checked, now: props.now, needInMin: props.needInMin })
   const by = nyWhen(v.at, props.now)
   const head = v.band === 'rely' ? 'PROBABLY BACK' : v.band === 'maybe' ? 'MAYBE. Have another way ready' : 'PLAN ANOTHER WAY'
@@ -633,6 +670,7 @@ function Plan(props: { outage: LiveOutage; odds: OddsFile | null; baseline: Row[
           <Basis look={v.look} />
         </>
       )}
+      {v.block?.kind !== 'stale' && props.children}
     </section>
   )
 }
@@ -681,9 +719,10 @@ function Replay({ id, stations, baseline }: { id: string | null; stations: Stati
   )
 }
 
-function Outcome({ row, now }: { row: Row; now: Date }) {
-  const [open, setOpen] = useState(false)
-  const back = new Date(startOf(row[4]).getTime() + row[2] * 60000)
+const backAt = (row: Row) => new Date(startOf(row[4]).getTime() + row[2] * 60000)
+
+function Outcome({ row, now, open, setOpen }: { row: Row; now: Date; open: boolean; setOpen: (v: boolean) => void }) {
+  const back = backAt(row)
   const early = row[1] === null ? null : row[1] - row[2]
   return (
     <section className="card outcome">
@@ -719,12 +758,14 @@ function About({ odds }: { odds: OddsFile | null }) {
       </p>
       <p>
         For a lift that is out now, we find the 50 most similar past outages that had also lasted this long: same reason, closest
-        promised length. How many of those were back in 10 minutes, or 3 hours, gives the chance for yours.
+        promised length. How many of those were back in 10 minutes, or 3 hours,
+        gives the chance for yours. All other past outages count a little too, so a few odd ones cannot swing the answer.
       </p>
       <ul>
         <li><strong>If you need it now,</strong> we compare waiting with your other way and pick the plan that loses the least time on average.</li>
         <li><strong>If you need it later,</strong> we say "probably back" only at {Math.round(RELY_AT * 100)}% or more. Below that, we tell you to have another way ready.</li>
         <li><strong>If you check a trip,</strong> we look at every lift at your stations, there and back, including planned work that has not started. The worst one decides the answer. We do not plan your route.</li>
+        <li><strong>If you open the forecast,</strong> we ask the same question for every broken lift in the city, half hour by half hour, and add booked work. It cannot see a breakdown that has not happened.</li>
         <li><strong>If you look up a station,</strong> we show its lifts' breakdowns from the MTA's monthly figures, per lift, and the closest other stations with lifts. Where no figures are published, we say so.</li>
       </ul>
       <p>
