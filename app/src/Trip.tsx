@@ -7,6 +7,7 @@ import { go } from './lib/nav'
 import { type Station, stationsOf } from './lib/places'
 import { loadSaved } from './lib/saved'
 import { nyDateTime, nyWhen } from './lib/time'
+import { Remind } from './Tools'
 import { type Leg, type Trip, type TripView, type Trouble, MAX_STOPS, bookedAhead, breakdowns, checkTrip, tripPath } from './lib/trip'
 
 const GO: { min: number; label: string; icon: IconName }[] = [
@@ -165,6 +166,12 @@ function Result(props: {
           <p className="verdict-body">{v.stale ? 'Our data is too old to advise you. Check again before you travel.' : h.body}</p>
         </div>
         {v.troubles.map((t) => <TroubleCard key={t.lift.id} t={t} now={now} toggle={() => toggle(t.lift.id)} />)}
+        {!v.stale && trip.goInMin > 0 && (
+          <Remind
+            at={new Date(now.getTime() + trip.goInMin * 60000)} now={now} path={tripPath({ ...trip, goInMin: trip.goInMin > 60 ? 60 : 0 })}
+            title="Check your lifts before you leave" note={`Stations: ${stops.map((s) => s.name).join(', ')}.`}
+          />
+        )}
       </section>
 
       {booked.length > 0 && (
@@ -193,6 +200,7 @@ function Result(props: {
               <li key={s.id}>
                 <a href={`/station/${s.id}`}>{s.name}</a>:{' '}
                 {b.lifts ? `${b.total} breakdowns in the last 12 months across ${b.lifts} lift${b.lifts === 1 ? '' : 's'}.` : 'no history published.'}
+                {b.lifts > 1 && b.worst && <> Breaks most: <a href={`/lift/${b.worst.id}`}>{liftLabel(b.worst)}</a>, {b.worst.h![0]} times.</>}
               </li>
             )
           })}

@@ -1420,3 +1420,234 @@ ol.near li::marker {
     animation: none !important;
   }
 }
+
+/* ---------- Sliders ---------- */
+
+.slider {
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: grab;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.slider::-moz-range-track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  margin-top: -12px;
+  border-radius: 50%;
+  border: 6px solid var(--ink);
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 6px solid var(--ink);
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.slider-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ---------- The next 24 hours for one lift ---------- */
+
+.timebar {
+  margin: -0.5rem 0 1.75rem;
+}
+
+.timebar-head {
+  margin: 0 0 2.2rem;
+  font-size: 1.15rem;
+}
+
+.timebar-head strong {
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+
+.timebar-track {
+  position: relative;
+  height: 52px;
+  border-radius: 14px;
+  overflow: visible;
+}
+
+.timebar-run {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.timebar-run:first-child {
+  border-radius: 14px 0 0 14px;
+}
+
+.timebar-run.unlikely {
+  background: #a82315;
+}
+
+.timebar-run.maybe {
+  background: var(--sign);
+}
+
+.timebar-run.rely {
+  background: #0b6b34;
+}
+
+.timebar-track .slider {
+  position: absolute;
+  inset: 0;
+  height: 52px;
+}
+
+.timebar-track .slider::-webkit-slider-runnable-track {
+  background: none;
+}
+
+.timebar-track .slider::-moz-range-track {
+  background: none;
+}
+
+.timebar-mark {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  border-left: 5px solid var(--fg);
+  transform: translateX(-50%);
+}
+
+.timebar-mark i {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.timebar-mark.real {
+  border-left-style: dotted;
+}
+
+.timebar-mark.real i {
+  bottom: auto;
+  top: 100%;
+  background: var(--bg);
+  padding: 0 0.3rem;
+}
+
+.timebar-mark.start i {
+  left: -5px;
+  transform: none;
+  padding-left: 0;
+}
+
+.timebar-mark.end i {
+  left: auto;
+  right: 0;
+  transform: none;
+  padding-right: 0;
+}
+
+.timebar .slider-ends {
+  margin-top: 0.7rem;
+}
+
+/* The "Really back" label hangs under the bar, so the clock times move down for it. */
+.timebar:has(.real) .slider-ends {
+  margin-top: 1.9rem;
+}
+
+.timebar-key {
+  list-style: none;
+  padding: 0;
+  margin: 0.9rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+}
+
+.timebar-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+/* ---------- The card for station staff ---------- */
+
+.staff {
+  width: min(100vw, 46rem);
+  max-width: none;
+  max-height: 100dvh;
+  margin: auto;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 0;
+  border-radius: 28px;
+  background: #ffc21a;
+  color: #111;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  --fg: #111;
+  --card: #fff;
+  --focus: #06327f;
+}
+
+.staff::backdrop {
+  background: rgb(0 0 0 / 80%);
+}
+
+.staff p {
+  margin: 0 0 1rem;
+}
+
+.staff-big,
+.staff-ask {
+  font-size: clamp(2.3rem, 9vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.staff-lift {
+  padding: 1rem;
+  border-radius: 14px;
+  background: #111;
+  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.staff-lift span {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 1.15rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
