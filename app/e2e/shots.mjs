@@ -92,6 +92,7 @@ await Promise.all([
   doc('trip', '/trip/153,619/180-240', '.verdict', '.verdict'),
   doc('station', '/station/98', '.card'),
   doc('scorecard', '/scorecard', '.card'),
+  doc('cities', '/cities', '.cities', null, undefined, { width: 1280, height: 1180 }),
   doc('replay', '/replay/EL235@20180416T1650Z', '.outcome', '.outcome', (p) => p.getByRole('button', { name: 'Show what really happened' }).click()),
 ])
 await Promise.all([
