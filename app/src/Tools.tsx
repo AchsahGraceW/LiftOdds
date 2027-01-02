@@ -78,51 +78,73 @@ export function Remind({ at, now, title, note, path }: { at: Date; now: Date; ti
 }
 
 /** A voice that runs on the device. Some browsers also list voices that send the words to a server. */
-function useLocalVoice(): SpeechSynthesisVoice | null {
+function useLocalVoice(lang: string): SpeechSynthesisVoice | null {
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null)
   useEffect(() => {
     if (!('speechSynthesis' in window)) return
-    const pick = () => setVoice(speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith('en')) ?? null)
+    const pick = () => setVoice(speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith(lang)) ?? null)
     pick()
     speechSynthesis.addEventListener('voiceschanged', pick)
     return () => {
       speechSynthesis.removeEventListener('voiceschanged', pick)
       speechSynthesis.cancel()
     }
-  }, [])
+  }, [lang])
   return voice
 }
 
+/** What the card says, in the language the station staff speak. */
+const STAFF = {
+  en: { stairs: 'I cannot use the stairs.', broken: 'This lift is not working:', ask: 'Please help me find a step-free way.', hello: 'Hello.' },
+  fr: { stairs: 'Je ne peux pas prendre les escaliers.', broken: 'Cet ascenseur est en panne\u00a0:', ask: 'Pouvez-vous m’aider à trouver un chemin sans marches\u00a0?', hello: 'Bonjour.' },
+  de: { stairs: 'Ich kann keine Treppen steigen.', broken: 'Dieser Aufzug ist außer Betrieb:', ask: 'Bitte helfen Sie mir, einen Weg ohne Stufen zu finden.', hello: 'Guten Tag.' },
+}
+export type StaffLang = keyof typeof STAFF
+
 /** Big words to hold up to station staff: for a noisy platform, or a rider who cannot easily speak. */
-export function StaffCard({ lift, position }: { lift: LiftRow; position: string | null }) {
+export function StaffDialog({ station, where, id, position, lang = 'en', onClose }: {
+  station: string; where?: string; id?: string; position?: string | null; lang?: StaffLang; onClose: () => void
+}) {
   const box = useRef<HTMLDialogElement>(null)
-  const voice = useLocalVoice()
-  const where = liftLabel(lift)
+  const voice = useLocalVoice(lang)
+  const t = STAFF[lang]
+  useEffect(() => {
+    box.current?.showModal()
+  }, [])
   const say = () => {
-    const words = new SpeechSynthesisUtterance(
-      `Hello. I cannot use the stairs. The lift at ${lift.s}, ${where}, is not working. ${position ? `I am on the ${position}. ` : ''}Please help me find a step-free way.`,
-    )
+    const words = new SpeechSynthesisUtterance([t.hello, t.stairs, t.broken, `${station}${where ? `, ${where}` : ''}.`, position && `I am on the ${position}.`, t.ask].filter(Boolean).join(' '))
     words.voice = voice
+    words.lang = voice?.lang ?? lang
     speechSynthesis.cancel()
     speechSynthesis.speak(words)
   }
+  return (
+    <dialog ref={box} className="staff" aria-labelledby="staff-head" onClose={onClose}>
+      <div lang={lang}>
+        <p id="staff-head" className="staff-big">{t.stairs}</p>
+        <p>{t.broken}</p>
+        <p className="staff-lift">{where || station}<span>{[where && station, id && `lift ${id}`].filter(Boolean).join(', ')}</span></p>
+        {position && <p>I am on the <strong>{position}</strong>.</p>}
+        <p className="staff-ask">{t.ask}</p>
+      </div>
+      {lang !== 'en' && <p className="staff-en">In English: {STAFF.en.stairs} {STAFF.en.broken.replace(':', '.')} {STAFF.en.ask}</p>}
+      <div className="row">
+        {voice && <button onClick={say}>Say it aloud</button>}
+        <button onClick={() => box.current?.close()}>Close</button>
+      </div>
+    </dialog>
+  )
+}
+
+export function StaffCard({ lift, position }: { lift: LiftRow; position: string | null }) {
+  const [open, setOpen] = useState(false)
   return (
     <section className="card">
       <Icon name="talk" size="l" />
       <h2>Need help at the station?</h2>
       <p>Show staff your screen. It says what is wrong in large words.</p>
-      <button className="secondary" onClick={() => box.current?.showModal()}>Show a card to station staff</button>
-      <dialog ref={box} className="staff" aria-labelledby="staff-head" onClose={() => 'speechSynthesis' in window && speechSynthesis.cancel()}>
-        <p id="staff-head" className="staff-big">I cannot use the stairs.</p>
-        <p>This lift is not working:</p>
-        <p className="staff-lift">{where}<span>{lift.s}, lift {lift.id}</span></p>
-        {position && <p>I am on the <strong>{position}</strong>.</p>}
-        <p className="staff-ask">Please help me find a step-free way.</p>
-        <div className="row">
-          {voice && <button onClick={say}>Say it aloud</button>}
-          <button onClick={() => box.current?.close()}>Close</button>
-        </div>
-      </dialog>
+      <button className="secondary" onClick={() => setOpen(true)}>Show a card to station staff</button>
+      {open && <StaffDialog station={lift.s} where={liftLabel(lift)} id={lift.id} position={position} onClose={() => setOpen(false)} />}
     </section>
   )
 }
