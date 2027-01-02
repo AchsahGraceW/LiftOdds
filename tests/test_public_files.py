@@ -12,9 +12,10 @@ class PublicFiles(unittest.TestCase):
         allowed = set(re.findall(r"'/([a-z]+\.json)'", re.search(r"var FILES = (.*);", template)[1]))
         recorder = (ROOT / "jobs/recorder.py").read_text(encoding="utf-8")
         settle = (ROOT / "jobs/settle.py").read_text(encoding="utf-8")
-        published = set(re.findall(r"public/([a-z]+\.json)", recorder)) | set(re.findall(r'\("([a-z]+\.json)", ', settle))
+        world = (ROOT / "jobs/world.py").read_text(encoding="utf-8")
+        published = set(re.findall(r"public/([a-z]+\.json)", recorder + world)) | set(re.findall(r'\("([a-z]+\.json)", ', settle))
         self.assertEqual(allowed, published)
-        self.assertEqual(len(published), 5)
+        self.assertEqual(len(published), 6)
 
 
 if __name__ == "__main__":

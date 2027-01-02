@@ -60,6 +60,12 @@ Resources:
             Prefix: state/
             NoncurrentVersionExpiration:
               NoncurrentDays: 1
+          # The other cities' recording. It cannot be rebuilt, so a week of old versions is kept.
+          - Id: expire-old-cities-versions
+            Status: Enabled
+            Prefix: cities/
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
 
   # CloudFront reads only the public/ prefix. raw/ and beats/ stay private.
   PublicOAC:
@@ -71,7 +77,7 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
-  # Answers 404 itself for any address except our five public files, so nobody can make the
+  # Answers 404 itself for any address except our six public files, so nobody can make the
   # distribution ask S3 for made-up names. It is a function and not a firewall rule because the
   # Free plan refuses firewall rules that look at the address.
   PublicFilesOnly:
@@ -83,7 +89,7 @@ Resources:
         Comment: Lift Odds - only the public data files
         Runtime: cloudfront-js-2.0
       FunctionCode: |
-        var FILES = ['/live.json', '/status.json', '/odds.json', '/history.json', '/scorecard.json'];
+        var FILES = ['/live.json', '/status.json', '/odds.json', '/history.json', '/scorecard.json', '/cities.json'];
         function handler(event) {
           if (FILES.includes(event.request.uri)) return event.request;
           return { statusCode: 404, statusDescription: 'Not Found' };
@@ -295,6 +301,73 @@ Resources:
             ScheduleExpression: rate(3 hours)
             RetryPolicy:
               MaximumRetryAttempts: 1
+
+  CitiesLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-cities'
+      RetentionInDays: 14
+
+  # Every 15 minutes: the broken-lift lists of eight rail systems outside New York. One of them asks
+  # not to be read more often than that. About $0.03 a month.
+  CitiesFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: CitiesLogs
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-cities'
+      CodeUri: ../jobs/
+      Handler: world.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 60
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          BUCKET: !Ref DataBucket
+      Policies:
+        - Statement:
+            # Listing is what makes a missing file answer "missing" and not "forbidden" on the first run.
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt DataBucket.Arn
+              Condition:
+                StringLike:
+                  s3:prefix: ['cities/*']
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${DataBucket.Arn}/cities/recording.json'
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${DataBucket.Arn}/public/cities.json'
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Events:
+        Every15Minutes:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(15 minutes)
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+
+  # Most of the other cities' feeds failed, or the job itself did, for an hour.
+  CitiesErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Lift Odds cities job failed for an hour.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CitiesFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 4
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      OKActions: [!Ref AlarmTopic]
 
   SettleErrorsAlarm:
     Type: AWS::CloudWatch::Alarm

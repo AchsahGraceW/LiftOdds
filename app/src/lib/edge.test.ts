@@ -8,12 +8,12 @@ const [onlyOurFiles, readable] = [...template.matchAll(/FunctionCode: \|\n([\s\S
 )
 const ask = (uri: string) => onlyOurFiles({ request: { uri } }).statusCode ?? 'let through'
 
-test('the five public files are let through', () => {
-  for (const f of ['live', 'status', 'odds', 'history', 'scorecard']) expect(ask(`/${f}.json`)).toBe('let through')
+test('the six public files are let through', () => {
+  for (const f of ['live', 'status', 'odds', 'history', 'scorecard', 'cities']) expect(ask(`/${f}.json`)).toBe('let through')
 })
 
 test('every other address is a 404 that never reaches our storage', () => {
-  for (const uri of ['/', '/raw/2027/01/02/x.json.gz', '/state/polls.json.gz', '/live.json/', '/LIVE.json', '/made-up.json'])
+  for (const uri of ['/', '/raw/2027/01/02/x.json.gz', '/state/polls.json.gz', '/cities/recording.json', '/live.json/', '/LIVE.json', '/made-up.json'])
     expect(ask(uri)).toBe(404)
 })
 
