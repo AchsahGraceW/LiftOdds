@@ -30,7 +30,7 @@ class Readers(unittest.TestCase):
             self.assertTrue(found, city)
             self.assertEqual(len({o["lift"] for o in found}), len(found), f"{city}: one row per lift")
             for o in found:
-                self.assertEqual(set(o), {"lift", "station", "where", "since", "promised", "about", "planned"})
+                self.assertEqual(set(o), {"lift", "station", "where", "since", "promised", "about", "planned", "way", "via"})
                 self.assertTrue(o["station"])
 
     def test_boston_reads_the_lift_station_and_start_and_ignores_other_alerts(self):
@@ -42,6 +42,33 @@ class Readers(unittest.TestCase):
     def test_boston_counts_a_return_day_written_in_the_message(self):
         say = lambda raw: raw.replace(b"Please use nearby", b"It is scheduled to return to service on January 20. Please use nearby")
         self.assertEqual(by_station(read("boston", say))["Jackson Square"]["promised"], "2027-01-20")
+
+    def test_boston_keeps_the_way_round_and_the_lifts_it_needs(self):
+        found = by_station(read("boston"))
+        self.assertEqual(found["Jackson Square"]["way"], "Please use nearby Jackson Square Elevator 790.")
+        self.assertEqual(found["Kenmore"]["via"], [["972"]])  # named twice, needed once
+        self.assertEqual(found["Framingham"]["via"], [])
+        self.assertIn("Concord street", found["Framingham"]["way"])
+        silent = lambda raw: raw.replace(b"Please use nearby Jackson Square Elevator 790.", b"Repairs are under way.")
+        self.assertIsNone(by_station(read("boston", silent))["Jackson Square"]["way"])
+        self.assertEqual(cities.boston_way("To exit: Go left.\r\n\r\nTo board:  Go right."), "To exit: Go left.\nTo board: Go right.")
+
+    def test_or_means_any_one_of_them_and_and_means_all_of_them(self):
+        named = cities.lifts_named
+        self.assertEqual(named("use Wonderland Garage Elevators 701, 702 or 703"), [["701", "702", "703"]])
+        self.assertEqual(named("take elevator 998 or 999 to the passage, then Elevator 892"), [["998", "999"], ["892"]])
+        self.assertEqual(named("Use Elevators 904 and 905."), [["904"], ["905"]])
+        self.assertEqual(named("Elevator 905 is closed. Use Elevator 904.", but="905"), [["904"]])
+        self.assertEqual(named("the 101 Arch St Elevator"), [])
+        self.assertEqual(named(None), [])
+
+    def test_london_and_philadelphia_keep_only_the_part_that_helps(self):
+        london = by_station(read("london"))
+        self.assertTrue(london["Canada Water Station"]["way"].startswith("For step-free access to the Jubilee line, take bus 47 or 188"))
+        self.assertIsNone(london["Camden Road"]["way"])  # "Call us" is not a way round
+        phl = by_station(read("philadelphia"))
+        self.assertEqual(phl["Frankford Transit Center"]["way"], "Use Bridge Street for access to/from station")
+        self.assertIsNone(phl["Tioga"]["way"])
 
     def test_chicago_finds_the_return_day_inside_the_long_message(self):
         found = by_station(read("chicago"))

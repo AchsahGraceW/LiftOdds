@@ -8,6 +8,9 @@ Each reader takes the raw reply and returns (outages, lifts_listed). An outage i
   promised  the day or time the operator gives for its return: "2027-01-08" or an ISO time, or None
   about     a rough period in the operator's words ("spring 2027"), or None
   planned   True for booked work
+  way       the step-free way round the operator suggests, in its own words, or None
+  via       the lifts that way round needs: [["904"], ["998", "999"]] is "904, and then 998 or 999".
+            Only where the message names lifts by the same IDs as the list (Boston)
 
 `promised` and `about` are also looked for inside the message text. We say "riders are not told when",
 so a date hidden in a long message must count as being told.
@@ -27,9 +30,9 @@ ROUGH = re.compile(rf"\buntil ((?:early|mid|late)?[- ]?(?:{MONTHS}|spring|summer
 DAY_MONTH = re.compile(rf"\buntil (?:\w+day )?(\d{{1,2}})(?:st|nd|rd|th)? ({MONTHS})(?: (\d{{4}}))?", re.I)
 
 
-def outage(lift, station, where="", since=None, promised=None, about=None, planned=False):
+def outage(lift, station, where="", since=None, promised=None, about=None, planned=False, way=None, via=None):
     return {"lift": str(lift), "station": station.strip(), "where": where.strip(), "since": since,
-            "promised": promised, "about": about, "planned": planned}
+            "promised": promised, "about": about, "planned": planned, "way": way, "via": via}
 
 
 def iso(when, tz=None):
@@ -62,8 +65,29 @@ def until_day(text, now):
     return day_in(f"{m[2].title()} {m[1]}, {m[3]}") if m[3] else next_day(m[2], m[1], now)
 
 
+NAMED = re.compile(r"\belevators? #?(\d{2,4}(?:(?:, and |, or |, | and | or |/)#?\d{2,4})*)", re.I)
+
+
+def lifts_named(text, but=None):
+    """The lifts a way round needs, in order. "702 or 703" is one need with two answers; "702 and 703" is two."""
+    needs = []
+    for m in NAMED.finditer(text or ""):
+        ids = [i for i in re.findall(r"\d+", m[1]) if i != but]
+        needs += [ids] if re.search(r" or |/", m[1]) else [[i] for i in ids]
+    return [n for k, n in enumerate(needs) if n and n not in needs[:k]]
+
+
 def words(markup):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", markup or ""))).strip()
+
+
+GUIDES = re.compile(r"\b(?:use|exit|board|proceed|take|go|travel|transfer|nearby)\b", re.I)
+
+
+def boston_way(text):
+    """The message is the way round, when it has one. Its lines are kept: "To exit: ...", "To board: ..."."""
+    lines = [words(x) for x in (text or "").splitlines()]
+    return "\n".join(x for x in lines if x) if GUIDES.search(text or "") else None
 
 
 def boston(raw, now):
@@ -77,13 +101,16 @@ def boston(raw, now):
         m = re.match(r"(.+?) Elevator \d+ \((.+)\) is ", at["header"])
         told = re.search(rf"return to service on (?:\w+, )?({MONTHS}) (\d+)", at["description"] or "")
         ahead = datetime.fromisoformat(start) - datetime.fromisoformat(at["created_at"])
-        out.append(outage(lifts.pop(), m[1] if m else at["service_effect"], m[2] if m else "", iso(start),
-                          iso(end) if end else next_day(told[1], told[2], now) if told else None, planned=ahead.total_seconds() > 1800))
+        lift, way = lifts.pop(), boston_way(at["description"])
+        out.append(outage(lift, m[1] if m else at["service_effect"], m[2] if m else "", iso(start),
+                          iso(end) if end else next_day(told[1], told[2], now) if told else None, planned=ahead.total_seconds() > 1800,
+                          way=way, via=lifts_named(way, lift)))
     return out, None
 
 
 def philadelphia(raw, now):
-    return [outage(f"{r['station']}|{r['elevator']}", r["station"], words(r["elevator"]))
+    return [outage(f"{r['station']}|{r['elevator']}", r["station"], words(r["elevator"]),
+                   way=words(r["message"]) if r["message"].startswith("Use ") else None)
             for r in json.loads(raw)["results"]], None
 
 
@@ -120,6 +147,9 @@ def toronto(raw, now):
     return out, None
 
 
+LONDON_WAY = re.compile(r"\b(?:take a|take any|take bus|alternative|alternatively|closest|nearest|(?:remains|still) available)\b", re.I)
+
+
 def london(raw, now):
     found = {}
     for d in json.loads(raw):
@@ -129,11 +159,12 @@ def london(raw, now):
         rest = re.sub(r"^No Step Free Access ?- ?", "", rest).split(". ")[0].rstrip(".")
         day = until_day(text, now)
         about = None if day else ROUGH.search(text)
+        way = " ".join(x.rstrip(".") + "." for x in re.split(r"(?<=[a-z0-9])\. (?=[A-Z])", text) if LONDON_WAY.search(x)) or None
         planned = bool(day or about or re.search(r"planned maintenance|replacement work", text))
         for lift in d["disruptedLiftUniqueIds"]:
             # One lift can have two messages. Keep the one that says more about its return.
             if day or about or lift not in found:
-                found[lift] = outage(lift, station, rest, promised=day, about=about and about[1], planned=planned)
+                found[lift] = outage(lift, station, rest, promised=day, about=about and about[1], planned=planned, way=way)
     return list(found.values()), None
 
 
