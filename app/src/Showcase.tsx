@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
 import { type ImpactFile, loadImpact } from './lib/data'
 import { DAY } from './lib/day'
+import { go } from './lib/nav'
 import { startOf } from './lib/model'
 import { duration, nyClock } from './lib/time'
 
 const SHOTS = [
+  { src: 'forecast', to: '/forecast', title: 'The city', text: 'Which lifts will be back, for any time in the next 24 hours.', alt: 'The forecast for 7:30 PM. A lift is probably still out at 1 station, may be back at 1 and is probably back at 1. At 5 stations we cannot say.' },
   { src: 'lift', to: `/replay/${DAY.id}`, title: 'One lift', text: 'The sign beside the real odds, for the hour you need it.', alt: 'The lift page. The sign promises 9:00 PM. Lift Odds gives a 50-50 chance by 4:58 PM and a 9 in 10 chance by 10:53 PM.' },
-  { src: 'trip', to: '/trip/153,167/180-240', title: 'A whole trip', text: 'Every lift at your stations, going and coming back.', alt: 'The trip page for 125 St to W 4 St, with one lift out and the answer Plan another way.' },
+  { src: 'trip', to: '/trip/153,619/180-240', title: 'A whole trip', text: 'Every lift at your stations, going and coming back.', alt: 'The trip page for 125 St to Bleecker St, with one lift out and the answer Have another way ready.' },
   { src: 'station', to: '/station/98', title: 'A station', text: 'How often its lifts break, and where else you could go.', alt: 'The station page for Flushing Av, with a chart of lift breakdowns in each of the last 24 months.' },
 ]
 
@@ -38,7 +40,7 @@ export function Showcase() {
             </li>
           ))}
         </ul>
-        <p className="small">Real screens with real MTA data. The first is from April 2018, the others from 1 January 2027. Tap one to open it.</p>
+        <p className="small">Real screens with real MTA data. "One lift" is from April 2018, the others from 1 January 2027. Tap one to open it.</p>
       </section>
 
       {impact && (
@@ -104,6 +106,7 @@ function RealDay() {
           <Icon name={playing ? 'wait' : done ? 'replay' : 'play'} size="s" />
           {playing ? 'Pause' : done ? 'Play again' : 'Play the day'}
         </button>
+        <button className="with-icon" onClick={() => go('/replay')}><Icon name="replay" size="s" />Replay a real outage</button>
         <span role="status">{back && !playing ? `The sign was ${duration(DAY.sign - DAY.back)} out. We were ${duration(DAY.ours - DAY.back)} out.` : ''}</span>
       </p>
       <p className="small">

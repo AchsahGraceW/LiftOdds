@@ -1068,7 +1068,7 @@ summary {
   padding: 0;
   margin: 1.5rem 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2rem 1.25rem;
 }
 
@@ -1107,6 +1107,26 @@ summary {
   border: 7px solid #111;
   border-bottom: 0;
   border-radius: 28px 28px 0 0;
+}
+
+@media (max-width: 56rem) {
+  .shots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 34rem) {
+  .shots {
+    gap: 1.5rem 0.75rem;
+  }
+
+  .shots strong {
+    font-size: 1.2rem;
+  }
+
+  .phone {
+    padding: 0.9rem 0.9rem 0;
+  }
 }
 
 /* ---------- Stations ---------- */
