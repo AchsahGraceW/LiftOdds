@@ -1,0 +1,51 @@
+# Recorder stack, 2 January 2027 (account ID masked)
+UPDATE_COMPLETE	2027-01-02T08:40:24.164000+00:00
+AWS::SNS::Topic	AlarmTopic	CREATE_COMPLETE
+AWS::S3::Bucket	DataBucket	CREATE_COMPLETE
+AWS::S3::BucketPolicy	DataBucketPolicy	CREATE_COMPLETE
+AWS::CloudFront::Distribution	PublicDistribution	UPDATE_COMPLETE
+AWS::CloudFront::Function	PublicFilesOnly	CREATE_COMPLETE
+AWS::CloudFront::Function	PublicFilesReadable	CREATE_COMPLETE
+AWS::WAFv2::WebACL	PublicFirewall	UPDATE_COMPLETE
+AWS::CloudFront::OriginAccessControl	PublicOAC	CREATE_COMPLETE
+AWS::PricingPlanManager::Subscription	PublicPlan	CREATE_COMPLETE
+AWS::CloudWatch::Alarm	RecorderErrorsAlarm	CREATE_COMPLETE
+AWS::Lambda::Function	RecorderFunction	UPDATE_COMPLETE
+AWS::Lambda::EventInvokeConfig	RecorderFunctionEventInvokeConfig	CREATE_COMPLETE
+AWS::Scheduler::Schedule	RecorderFunctionEveryMinute	CREATE_COMPLETE
+AWS::IAM::Role	RecorderFunctionEveryMinuteRole	CREATE_COMPLETE
+AWS::IAM::Role	RecorderFunctionRole	CREATE_COMPLETE
+AWS::Logs::LogGroup	RecorderLogs	CREATE_COMPLETE
+AWS::CloudWatch::Alarm	RecorderSilentAlarm	CREATE_COMPLETE
+AWS::CloudWatch::Alarm	SettleErrorsAlarm	CREATE_COMPLETE
+AWS::Lambda::Function	SettleFunction	UPDATE_COMPLETE
+AWS::Lambda::EventInvokeConfig	SettleFunctionEventInvokeConfig	CREATE_COMPLETE
+AWS::Scheduler::Schedule	SettleFunctionEvery3Hours	CREATE_COMPLETE
+AWS::IAM::Role	SettleFunctionEvery3HoursRole	CREATE_COMPLETE
+AWS::IAM::Role	SettleFunctionRole	UPDATE_COMPLETE
+AWS::Logs::LogGroup	SettleLogs	CREATE_COMPLETE
+
+# CloudFront plan
+FREE	ACTIVE
+
+# First checks saved by the Lambda (UTC)
+2027-01-02T08-20-00Z.json
+2027-01-02T08-20-29Z.json
+2027-01-02T08-21-00Z.json
+2027-01-02T08-21-24Z.json
+2027-01-02T08-22-00Z.json
+2027-01-02T08-22-24Z.json
+2027-01-02T08-23-00Z.json
+2027-01-02T08-23-24Z.json
+2027-01-02T08-24-00Z.json
+2027-01-02T08-24-24Z.json
+2027-01-02T08-25-29Z.json
+2027-01-02T08-26-24Z.json
+2027-01-02T08-27-24Z.json
+2027-01-02T08-28-24Z.json
+2027-01-02T08-29-24Z.json
+2027-01-02T08-30-24Z.json
+2027-01-02T08-31-24Z.json
+2027-01-02T08-32-24Z.json
+2027-01-02T08-33-24Z.json
+2027-01-02T08-34-24Z.json

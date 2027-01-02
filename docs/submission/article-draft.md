@@ -13,14 +13,16 @@ That is normal. In the 12 months to November 2026, 369 New York City Transit lif
 
 ## What Lift Odds does
 
-[[FILL: live URL]] · https://github.com/AchsahGraceW/LiftOdds · [[FILL: video URL]]
+https://lift-odds.amplify.app · https://github.com/AchsahGraceW/LiftOdds · [[FILL: video URL]]
 
-[[FILL: screenshot. Use one from docs/screenshots: all show real data. Home, trip and verdict used the MTA feed recorded on 1 January 2027. Or take one from the live site]]
+[[FILL: upload docs/screenshots/forecast.png here, or the same screen from the live site. Caption: "The lift forecast for 7:30 PM, from the MTA feed on 1 January 2027."]]
 
 You pick your station and the lift by where it goes ("Mezzanine to Uptown platform"). Beside the sign's time, Lift Odds shows two of its own: when there is a 50-50 chance the lift is back, and when there is a 9 in 10 chance. Then it asks one question: **when do you need this lift?**
 
 - **Now:** it compares waiting with your other way and says WAIT, GO or CLOSE CALL, with a "leave by" time.
-- **Later today or tomorrow:** it says PROBABLY BACK, MAYBE, or PLAN ANOTHER WAY, with the count behind it ("35 of 50 similar lifts were").
+- **Later today or tomorrow:** it says PROBABLY BACK, MAYBE, or PLAN ANOTHER WAY, with the count behind it ("35 of 50 similar lifts were"). You can drag along a bar of the next 24 hours and see where red turns to yellow, and yellow to green.
+
+**The lift forecast** asks that question for the whole city at once. It works like a weather map: drag the time, or press play, and watch which stations turn from "probably out" to "probably back" over the next 24 hours. Booked work appears when it starts. Switch from "All 424 stations" to "134 step-free" and you see the smaller city that a wheelchair user travels in.
 
 A trip uses more than one lift, and you also have to get home. **Check my trip** looks at every lift at your stations, for the way there and the way back, and lists the closures the MTA has already booked. It does not plan a route: our lift map cannot always tell which platform a lift serves in a big station, and a wrong step-free route can strand someone.
 
@@ -28,7 +30,9 @@ A **station page** asks which train you need, then lists its lifts from the stre
 
 **Find a reliable station** uses the MTA's own monthly figures. At Flushing Av the three lifts broke down 155 times in the 12 months to November 2026, up from 86 the year before, and people were trapped 84 times. A rider can see that before choosing where to get off, next to the closest other stations with lifts.
 
-When it does not know enough, it says so and shows only the MTA's promise.
+An answer is only useful if you can act on it. So you can save a **reminder**: a calendar alarm for up to an hour before you travel, with a link back to the answer. The file is made on your phone, so we never learn where you are going. And at a broken lift, one tap fills the screen with **a card for station staff**: "I cannot use the stairs. This lift is not working. Please help me find a step-free way." It is for a noisy platform, or for a rider who cannot easily speak.
+
+When it does not know enough, it says so and shows only the MTA's promise. On 1 January, five of the eight stations on the forecast were in that group: their lifts had been out so long that too few past outages compare. We tell the rider to plan as if they are out.
 
 ## Does it work? We tested it on outages it had never seen
 
@@ -57,17 +61,28 @@ A second one, from the recorder: a failed check looks exactly like every lift be
 
 ## How it works
 
-[[FILL: diagram from the build plan]]
+[[FILL: upload docs/architecture.png here]]
 
 - **Recorder:** a Python Lambda on an EventBridge Scheduler rule saves the full MTA feed to a private S3 bucket every minute, plus a heartbeat, and publishes a small `live.json` through CloudFront.
-- **Settle job:** every 3 hours it stitches the snapshots into outages, saves forecasts before the result is known, scores old ones, writes to Amplify Postgres and publishes `odds.json`, `history.json` and `scorecard.json`.
-- **App:** a static React site on AWS Amplify Gen 3. The odds are worked out in the browser from static files, so it keeps answering even if the database is paused.
+- **Settle job:** every 3 hours it stitches the snapshots into outages, saves a forecast for each new outage using only what was known when the lift broke, scores old ones, writes to Amplify Postgres and publishes `odds.json`, `history.json` and `scorecard.json`.
+- **App:** a static React site on AWS Amplify Gen 3. The odds are worked out in the browser from static files, so it keeps answering even if the database is paused. The map, the lift page and the trip check call the same function, so two screens can never disagree.
+- **Privacy, enforced:** "no tracking" is easy to write. We made the browser check it: the page carries a Content Security Policy that allows requests to our own site and data files only, and a test fails if anything else gets through.
 - **Database:** Amplify Gen 3 Postgres with row level security: the public can only read. Only the settle job writes, as `service_role` with a SigV4 signature. A database trigger refuses any edit to a saved forecast.
 - **The odds, in one breath:** find the 50 most similar past outages that had *also* lasted this long (same reason, closest promised length) and count how many were back in time. Outages still open are kept as "still out so far" (Kaplan-Meier), because dropping them makes repairs look faster than they are.
 
-## A tip for builders
+## Tips for builders
 
-The new Amplify has no cron jobs. We ran the two jobs as Lambda functions on EventBridge Scheduler beside the app, and kept the main answer static so it never needs the database. On the free plan the backend pauses after 7 unused days or when its 100 BCU-hours run out, and a paused app is not judged. A job every 3 hours keeps the database used without keeping it awake. [[FILL: the Amplify skill tip that helped most, from proof/README.md]]
+**Keep `amplify.jsonc` in Git and read the diff after every CLI command.** `aws amplifygen3 local init` rewrites the file and drops keys it does not manage, including `spa_fallback`. The home page still works, so you may not notice that every other link is now a 404. Migrations are just as quiet: Amplify reads them only from the `migrations/` folder next to that file, and ours first sat one level too high.
+
+**Test your migrations without a database server.** We run the real SQL in PGlite, a Postgres that runs inside Node, in every test run. It proves that the public role cannot write and that a saved forecast cannot be changed, in a few seconds and without Docker.
+
+**Test the real site in a real browser, even for one JSON file.** `curl` said our live data was fine, and Chrome refused it. CloudFront's ready-made SimpleCORS policy left out `Access-Control-Allow-Origin` on requests carrying `Cache-Control: max-age=0`, which is what `fetch(url, { cache: 'no-cache' })` sends. A four-line CloudFront Function that always adds the header fixed it.
+
+**A job that survives failure can hide one.** Our settle job publishes its files even when the database write fails. So a signing bug stayed invisible until we ran it against the preview database: a plain comma in `on_conflict=outage_id,seen_at` makes the SigV4 signature invalid. Write it as `%2C`.
+
+**Put the spending limit in the service, not in an email.** An AWS Budget only tells you. CloudFront's flat-rate Free plan has no overage charges, but it refuses a distribution with a cheaper price class or a firewall rule that looks at the address, and the error does not say why.
+
+**Jobs on a schedule.** The new Amplify has no cron jobs. We run two jobs as Lambda functions on EventBridge Scheduler beside the app, and kept the main answer static so it never needs the database. On the free plan the backend pauses after 7 unused days or when its 100 BCU-hours run out, and a paused app is not judged. A job every 3 hours keeps the database used without keeping it awake. [[FILL: the Amplify skill tip that helped most, from proof/README.md]]
 
 ## What did not work
 
@@ -86,7 +101,9 @@ The limits: the 2018 file keeps one promise per outage, and we cannot tell if it
 
 ## What it costs to run
 
-[[FILL: from the real AWS bill and `aws amplifygen3 app get`. Do not estimate here.]]
+The site, its builds and its database run on Amplify's Basic plan, and the data files go out through CloudFront's flat-rate Free plan. Neither has overage charges. What we pay for is saving the feed to S3 every minute. We stopped saving bodies that had not changed, which skips most of those writes.
+
+[[FILL: the month's figure from the real AWS bill and `aws amplifygen3 app get`. Do not estimate here.]]
 
 ## Related work
 

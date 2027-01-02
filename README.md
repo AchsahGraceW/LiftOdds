@@ -1,18 +1,27 @@
 # Lift Odds
 
+**Try it: https://lift-odds.amplify.app**
+
 A New York subway lift is out and the sign gives a return time. Can you rely on it?
 
 For a wheelchair user that sign decides the whole trip, and it is typically off by almost 4 hours. Lift Odds puts the real odds beside it, from how similar repairs really went:
 
 - **Need it later?** PROBABLY BACK, MAYBE or PLAN ANOTHER WAY, by the time you need it.
 - **Need it now?** WAIT, GO or CLOSE CALL, with a "leave by" time.
+- **Travelling later today?** The lift forecast shows the whole city on one map, for any time in the next 24 hours. Drag the time and watch which lifts come back.
 - **Going somewhere?** Check every lift at your stations, there and back, including work the MTA has booked but not started.
 - **At a station?** Pick your train and see its lifts from street to platform, which are out, and when each will probably be back. Save the stations you use.
 - **Choosing a station?** See how often its lifts break, month by month for two years, and which stations with lifts are close by.
 
-Every answer shows the number of past outages behind it.
+Then it helps you act on the answer: drag to the time you need the lift, save a calendar reminder to check again, or hold up a card in large words that asks station staff for a step-free way.
 
-![The Lift Odds home page](docs/screenshots/home.png)
+Every answer shows the number of past outages behind it. When there are too few, it says so and gives no odds.
+
+![The lift forecast for 7:30 PM: a map of the subway with one lift probably out, one that may be back, one probably back and five with no odds](docs/screenshots/forecast.png)
+
+| One lift | A trip | A station |
+|---|---|---|
+| ![A lift page with the coloured time bar and the answer Plan another way](docs/screenshots/verdict.png) | ![A trip page with the answer Have another way ready](docs/screenshots/trip.png) | ![A station page with its breakdown record](docs/screenshots/station.png) |
 
 ## Does it work?
 
@@ -33,34 +42,44 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 
 > Not affiliated with the MTA. Data obtained from MTA servers and stored on our own. No location, account or tracking data is collected.
 
+## How it works
+
+![Architecture: a Lambda records the MTA feed every minute, a second one turns it into odds every 3 hours, and the site on AWS Amplify works out every answer in the browser from static files](docs/architecture.svg)
+
+- **The odds:** the 50 most similar past outages that had *also* lasted this long (same reason, closest promised length), counted with Kaplan-Meier so that outages still open are not dropped. All other outages count a little too. The same method runs in Python and in the browser, and a shared fixture keeps the two equal.
+- **One rule everywhere:** the map, the lift page and the trip check call the same function, so they cannot disagree.
+- **No tracking, enforced:** the built page carries a Content Security Policy that lets the browser talk to this site and its own data files only. A browser test checks that a request to any other site is blocked.
+- **Safe when things fail:** no verdict from data over 10 minutes old, the MTA's promise when there are no odds, a list when the map is missing, and a plain message if a page crashes.
+
 ## Status
 
 | Phase | What | State |
 |---|---|---|
-| 0 | Repo, app scaffold, Amplify setup and proof | Skill installed and proof saved; Amplify deploy needs AWS sign-in |
-| 1 | Recorder (MTA feed every minute to S3) | Code and tests done, not yet deployed |
+| 0 | Repo, app scaffold, Amplify setup and proof | Done: skill installed and proof saved; the site and its Postgres are live on Amplify Gen 3 at https://lift-odds.amplify.app |
+| 1 | Recorder (MTA feed every minute to S3) | Running on AWS since 2 January 2027 |
 | 2 | Lift and station map | Done: 398 lifts, 366 by rule, 32 hand-drafted, 20-row check passed |
 | 3 | Outage history and odds | Done: 3,333 real 2018 outages as the starting point, `similar50-v2` model, tested on 1,169 unseen outages. Switches to our own recording once it holds 50 similar outages |
 | 4 | Step-free route engine | Level B engine and tests done; 383 of 398 lifts matched to a platform side. Level A (rider picks extra minutes) ships with the screens. The 20-route MTA planner check is in `data/route_check.md` and needs filling in by hand |
 | 5 | Wait-or-go decision | Done: `decide()`, safety rules and hand-written wording, all in the browser; the plan's three worked examples and every required property have tests |
-| 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). Applying the migration needs Docker (`aws amplifygen3 local run`) or a deploy |
-| 7 | Screens | Done: home, check my trip (there and back, plus booked work), lift (now and later), replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
-| 8 | Public scorecard | Done: the test on real outages, then live forecasts written once before the result and scored against "trust the sign" and "overall average" |
+| 6 | Database and API | Migration, settle job and service_role writer done with tests (publishing survives a database failure). The migration is run for real in every test run, in Postgres built for Node (PGlite): the public can only read, and a saved forecast cannot be changed. Live on Amplify, where the settle job fills every table |
+| 7 | Screens | Done: home, lift forecast for the whole city, check my trip (there and back, plus booked work), lift (now, later, exact time), reminder, card for station staff, station records, replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
+| 8 | Public scorecard | Done: the test on real outages, then live forecasts that use only what was known when the lift broke, saved once and scored against "trust the sign" and "overall average" |
 | 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
-| 10 | Testing and hardening | Done locally: 72 Python tests, 81 unit tests, 34 browser tests (every "break it" row, offline, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The 48-hour hands-off run starts after deploy |
-| 11 | Submission | Article, video script and checklist in `docs/submission/`. `[[FILL]]` marks what still needs the live site, the bill or a real rider |
+| 10 | Testing and hardening | Done: 83 Python tests, 105 unit tests, 49 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
+| 11 | Submission | Article, video script and checklist in `docs/submission/`. `[[FILL]]` marks what still needs the video, the bill or a real rider |
 
 ## Layout
 
 ```
-app/          React + TypeScript + Vite site (static, deployed on Amplify)
-jobs/         Python Lambda jobs: recorder, stitch, odds, score
-infra/        AWS SAM template for the recorder and settle jobs
-data/         Lift map, route files, SOURCES.md
-migrations/   Amplify Postgres migrations (SQL)
-scripts/      One-off data tools (feed sampling, downloads)
-tests/        Saved feed samples and tests
-proof/        Amplify skill install and session logs
+app/             React + TypeScript + Vite site (static, deployed on Amplify)
+app/migrations/  Amplify Postgres migrations (SQL). Amplify reads them only from here
+jobs/            Python Lambda jobs: recorder, stitch, odds, score
+infra/           AWS SAM template for the recorder and settle jobs
+data/            Lift map, route files, SOURCES.md
+docs/            Runbook, architecture, screenshots and submission text
+scripts/         One-off data tools (feed sampling, downloads)
+tests/           Saved feed samples and tests
+proof/           Amplify skill install and session logs
 ```
 
 ## Run the tests
@@ -92,6 +111,7 @@ python scripts/build_baseline.py                      # clean it; every dropped 
 python scripts/backtest.py                            # about 30 seconds on 6 cores; add --tune to see how the settings were chosen
 python scripts/then_and_now.py                        # MTA yearly totals: is 2018 still a fair guide?
 python scripts/build_places.py                        # each station's breakdowns, hours out and location
+python scripts/build_network.py                       # the map: stations, tracks and shoreline
 python scripts/build_model_cases.py                   # after changing jobs/model.py, so the browser version is checked against it
 ```
 
@@ -101,6 +121,8 @@ python scripts/build_model_cases.py                   # after changing jobs/mode
 python scripts/record_local.py     # saves the live MTA feed every minute until you stop it
 python scripts/settle_local.py     # turns the recording into odds, history and scored forecasts
 ```
+
+Leave the recorder running and start the app with `npm run dev` in `app/`. It reads the recording, so you get today's real outages with no AWS account.
 
 ## Rebuild the data
 

@@ -1,0 +1,40 @@
+Deploying to App "lift-odds"
+-> Uploading files
+OK Files uploaded in 4.9s
+
+DeploymentID awggl3jeda created in Environment production!
+  Visit:    URL Pending
+  Monitor:  https://us-east-1.console.aws.amazon.com/amplifygen3/apps/lift-odds/deployments/production/awggl3jeda
+The deployment URL will be shown once the deployment completes.
+  -> Queued...
+  -> In progress...
+  OK Migrations applied in 24s (1 applied)
+  OK Built in 3.6s
+  OK Deployed in 1.2s
+  OK Deployment succeeded! (31s)
+
+DeploymentID awggl3jeda created in Environment production!
+  Visit:    https://lift-odds.amplify.app
+  Monitor:  https://us-east-1.console.aws.amazon.com/amplifygen3/apps/lift-odds/deployments/production/awggl3jeda
+A new URL can take up to a minute to reach every edge location, so the first visitors may see intermittent errors. No action is needed.
+OK Backend READY on branch production: 1 migration applied (********000000_create_history_tables); /health answers 200 after 1s
+OK https://lift-odds.amplify.app answers 200 after 3s
+Warning: Security lint NOT run: row level security on the migrated tables was not checked.
+  Why: The lint runs psql in the local backend image, and this machine has no verified one. Set AWS_AMPLIFY_LINT_PULL=1 to let a deploy pull it, or set AWS_AMPLIFY_PSQL_BIN to a psql 16+ on this machine.
+  Run it: aws amplifygen3 db lint --env production
+Deploying to App "lift-odds"
+-> Uploading files
+OK Files uploaded in 10s
+
+DeploymentID giifl4e5wv created in Environment production!
+  Visit:    https://lift-odds.amplify.app
+  Monitor:  https://us-east-1.console.aws.amazon.com/amplifygen3/apps/lift-odds/deployments/production/giifl4e5wv
+  -> Queued...
+  -> In progress...
+  OK Migrations applied in 22s (0 applied, 1 skipped)
+  OK Built in 2.5s
+  OK Deployed in 1.1s
+  OK Deployment succeeded! (28s)
+OK Backend READY on branch production: no new migrations, 1 already applied; /health answers 200 after 1s
+OK https://lift-odds.amplify.app answers 200 after 2s
+The change reaches all visitors in about 5 to 10 seconds.

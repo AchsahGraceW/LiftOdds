@@ -1,0 +1,16 @@
+Deploying to App "lift-odds"
+-> Uploading files
+OK Files uploaded in 8.6s
+
+DeploymentID c21fyi1r4r created in Environment preview!
+  Visit:    https://preview-dphj--lift-odds.amplify.app
+  Monitor:  https://us-east-1.console.aws.amazon.com/amplifygen3/apps/lift-odds/deployments/preview/c21fyi1r4r
+  -> Queued...
+  -> In progress...
+  OK Migrations applied in 23s (0 applied, 1 skipped)
+  OK Built in 2.0s
+  OK Deployed in 1.1s
+  OK Deployment succeeded! (29s)
+OK Backend READY on branch source-upload: no new migrations, 1 already applied; /health answers 200 after 1s
+OK https://preview-dphj--lift-odds.amplify.app answers 200 after 2s
+The change reaches all visitors in about 5 to 10 seconds.
