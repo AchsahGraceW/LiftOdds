@@ -11,4 +11,5 @@ use_container = false
 capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
+tags = "project=\"lift-odds\""
 region = "us-east-1"

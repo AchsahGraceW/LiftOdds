@@ -2,10 +2,16 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Lift Odds recorder. Saves the MTA lift outage feed every minute and publishes live.json.
 
+# Cost: about $0.70 a month, nearly all of it S3 writes. Nothing here can run away:
+#   - the jobs run on a fixed clock, one copy at a time, with no pile-up of retries
+#   - visitors only ever reach CloudFront, which is on its $0 flat-rate plan with no overage charges
+# An AWS budget only sends email. It does not stop spending, so the limits have to be in here.
+
 Parameters:
   AlarmEmail:
     Type: String
-    Description: Email address that receives recorder alarms. Confirm the SNS email after deploy.
+    Default: ''
+    Description: Email address that receives recorder alarms. Confirm the SNS email after deploy. Empty = alarms show in the console only.
   BackendUrl:
     Type: String
     Default: ''
@@ -17,6 +23,7 @@ Parameters:
 
 Conditions:
   HasBackend: !Not [!Equals [!Ref BackendBranchArn, '']]
+  HasEmail: !Not [!Equals [!Ref AlarmEmail, '']]
 
 Resources:
   # Private store for raw snapshots, heartbeats and published files.
@@ -47,6 +54,12 @@ Resources:
             Prefix: public/
             NoncurrentVersionExpiration:
               NoncurrentDays: 1
+          # The settle job's running summary. It can always be rebuilt from raw/ and beats/.
+          - Id: expire-old-state-versions
+            Status: Enabled
+            Prefix: state/
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
 
   # CloudFront reads only the public/ prefix. raw/ and beats/ stay private.
   PublicOAC:
@@ -58,6 +71,66 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  # Answers 404 itself for any address except our five public files, so nobody can make the
+  # distribution ask S3 for made-up names. It is a function and not a firewall rule because the
+  # Free plan refuses firewall rules that look at the address.
+  PublicFilesOnly:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub '${AWS::StackName}-public-files-only'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Lift Odds - only the public data files
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        var FILES = ['/live.json', '/status.json', '/odds.json', '/history.json', '/scorecard.json'];
+        function handler(event) {
+          if (FILES.includes(event.request.uri)) return event.request;
+          return { statusCode: 404, statusDescription: 'Not Found' };
+        }
+
+  # Lets any website read these public files. AWS's own SimpleCORS policy left this header out of
+  # cached replies to requests with `Cache-Control: max-age=0`, which is what our site sends, and
+  # the browser then refused the data.
+  PublicFilesReadable:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub '${AWS::StackName}-public-files-readable'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Lift Odds - any website may read the public data files
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          event.response.headers['access-control-allow-origin'] = { value: '*' };
+          return event.response;
+        }
+
+  # The flat-rate plan needs a firewall on the distribution, and pays for it. It has no rules: a
+  # limit per address could block many riders who share one phone network address.
+  PublicFirewall:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !Sub '${AWS::StackName}-public'
+      Scope: CLOUDFRONT
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        SampledRequestsEnabled: false
+        CloudWatchMetricsEnabled: false
+        MetricName: lift-odds-public
+
+  # $0 a month with no overage charges, whatever the traffic. FREE is the only tier to use here:
+  # the paid ones cannot be cancelled inside the month.
+  PublicPlan:
+    Type: AWS::PricingPlanManager::Subscription
+    Properties:
+      PlanFamily: CloudFront
+      PlanTier: FREE
+      ResourceArns:
+        - !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${PublicDistribution}'
+        - !GetAtt PublicFirewall.Arn
+
   PublicDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -65,7 +138,9 @@ Resources:
         Enabled: true
         Comment: Lift Odds public data files
         HttpVersion: http2and3
-        PriceClass: PriceClass_100
+        # The flat-rate plan refuses a cheaper price class, and does not charge by region anyway.
+        PriceClass: PriceClass_All
+        WebACLId: !GetAtt PublicFirewall.Arn
         Origins:
           - Id: public-files
             DomainName: !GetAtt DataBucket.RegionalDomainName
@@ -79,10 +154,13 @@ Resources:
           AllowedMethods: [GET, HEAD, OPTIONS]
           CachedMethods: [GET, HEAD]
           Compress: true
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt PublicFilesOnly.FunctionMetadata.FunctionARN
+            - EventType: viewer-response
+              FunctionARN: !GetAtt PublicFilesReadable.FunctionMetadata.FunctionARN
           # Managed CachingOptimized: honours the origin Cache-Control (max-age=30 on live.json).
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
-          # Managed SimpleCORS: Access-Control-Allow-Origin: * for public read-only data.
-          ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-c4c02393f86c
 
   DataBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -128,6 +206,7 @@ Resources:
       Architectures: [arm64]
       MemorySize: 128
       Timeout: 30
+      ReservedConcurrentExecutions: 1
       Environment:
         Variables:
           BUCKET: !Ref DataBucket
@@ -172,6 +251,7 @@ Resources:
       Architectures: [arm64]
       MemorySize: 512
       Timeout: 300
+      ReservedConcurrentExecutions: 1
       Environment:
         Variables:
           BUCKET: !Ref DataBucket
@@ -183,17 +263,19 @@ Resources:
               Resource: !GetAtt DataBucket.Arn
               Condition:
                 StringLike:
-                  s3:prefix: ['raw/*', 'beats/*', 'forecasts/*']
+                  s3:prefix: ['raw/*', 'beats/*', 'forecasts/*', 'state/*']
             - Effect: Allow
               Action: s3:GetObject
               Resource:
                 - !Sub '${DataBucket.Arn}/raw/*'
                 - !Sub '${DataBucket.Arn}/beats/*'
                 - !Sub '${DataBucket.Arn}/forecasts/*'
+                - !Sub '${DataBucket.Arn}/state/*'
             - Effect: Allow
               Action: s3:PutObject
               Resource:
                 - !Sub '${DataBucket.Arn}/forecasts/*'
+                - !Sub '${DataBucket.Arn}/state/*'
                 - !Sub '${DataBucket.Arn}/public/odds.json'
                 - !Sub '${DataBucket.Arn}/public/history.json'
                 - !Sub '${DataBucket.Arn}/public/scorecard.json'
@@ -233,10 +315,14 @@ Resources:
 
   AlarmTopic:
     Type: AWS::SNS::Topic
+
+  AlarmEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
     Properties:
-      Subscription:
-        - Protocol: email
-          Endpoint: !Ref AlarmEmail
+      TopicArn: !Ref AlarmTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
 
   # 5 failed checks in 10 minutes.
   RecorderErrorsAlarm:
