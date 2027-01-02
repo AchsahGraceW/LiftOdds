@@ -2,6 +2,8 @@
 
 **Try it: https://lift-odds.amplify.app**
 
+[![The home page: My lift is out, a box to search for a station, and a drawing of a wheelchair user inside a broken lift](docs/screenshots/web/home.jpg)](https://lift-odds.amplify.app)
+
 A New York subway lift is out and the sign gives a return time. Can you rely on it?
 
 For a wheelchair user that sign decides the whole trip, and it is typically off by almost 4 hours. Lift Odds puts the real odds beside it, from how similar repairs really went:
@@ -17,11 +19,38 @@ Then it helps you act on the answer: drag to the time you need the lift, save a 
 
 Every answer shows the number of past outages behind it. When there are too few, it says so and gives no odds.
 
-![The lift forecast for 7:30 PM: a map of the subway with one lift probably out, one that may be back, one probably back and five with no odds](docs/screenshots/forecast.png)
+**Contents:** [Take a look](#take-a-look) · [Does it work?](#does-it-work) · [Not only New York](#it-is-not-only-new-york) · [How it works](#how-it-works) · [Running on AWS](#running-on-aws) · [Status](#status) · [Run the tests](#run-the-tests)
 
-| One lift | A trip | A station |
+## Take a look
+
+Every picture below is the live site on 2 January 2027, not a mock-up.
+
+**The whole city, for any time in the next 24 hours.** This is 9:30 PM that evening: one lift probably still out, and six where there are too few similar outages, so the app gives no odds.
+
+![The lift forecast for 9:30 PM: a slider, a map of the subway with one station marked probably out, and the counts 1 probably out, 0 may be back, 0 probably back, 6 we cannot say](docs/screenshots/forecast.png)
+
+| Start here | One lift | How it ended |
 |---|---|---|
-| ![A lift page with the coloured time bar and the answer Plan another way](docs/screenshots/verdict.png) | ![A trip page with the answer Have another way ready](docs/screenshots/trip.png) | ![A station page with its breakdown record](docs/screenshots/station.png) |
+| ![The home page on a phone](docs/screenshots/home.png) | ![A time slider with the sign's time marked on it, and the answer Plan another way: 41% chance it is back by 4:20 PM](docs/screenshots/verdict.png) | ![What really happened: it came back at 3:27 PM, 5.6 hours before the sign said](docs/screenshots/replay.png) |
+| Search for your station | The odds for the time you need, with the sign's time marked. This one is a replay of a real outage | The same lift: back 5.6 hours before the sign said |
+
+| A trip | A station | The scorecard |
+|---|---|---|
+| ![A trip page: no lift reported out, and the work already booked at these stations](docs/screenshots/trip.png) | ![The page for Flushing Av with its trains, and no lift reported out](docs/screenshots/station.png) | ![The scorecard: the sign is typically 4 hours out, Lift Odds 1.3 hours](docs/screenshots/scorecard.png) |
+| Every lift you need, there and back | Its lifts, its record, and the trains they serve | How often we were right, in public |
+
+<details>
+<summary>On a computer, in dark mode</summary>
+
+<br/>
+
+| The forecast, that morning in New York | A lift in Boston |
+|---|---|
+| ![The forecast at 10:03 AM: 7 probably out, with a map of the 134 step-free stations](docs/screenshots/web/forecast.jpg) | ![Boston odds in dark mode: 27% within 1 hour, 54% within 3, 67% within 6, 91% within a day](docs/screenshots/web/boston.jpg) |
+
+![Broken lifts in every city we can check: 137 lifts out, 121 where riders are not told when, 6 countries](docs/screenshots/web/cities.jpg)
+
+</details>
 
 ## Does it work?
 
@@ -44,6 +73,8 @@ Lift Odds also reads the public broken-lift lists of eight more rail systems: Bo
 
 ![Broken lifts in nine rail systems, one square each. Nearly all are black: riders are not told when](docs/screenshots/cities.png)
 
+The list changes all day. This picture was taken later the same day: 138 out, 122 with no word on when.
+
 Where there is no sign to check, the odds can be the only answer a rider has. So we tested them in a second city. Boston publishes every alert since 2019, and in 2026 it gave riders a return time for 65 of 2,230 sudden lift outages (3%).
 
 | Boston, all of 2026 (`python scripts/build_cities.py`) | |
@@ -59,6 +90,16 @@ The best clue is the clock: a lift that broke after midnight was typically out 5
 
 The odds outside New York are marked in the open as well. The job saves the first odds for each outage before anyone knows how it ends, and marks them a day later, good or bad.
 
+| Odds where there is no sign | The way round, checked | Marked in public |
+|---|---|---|
+| ![A lift at World Trade Center in Boston: the operator does not say when it will be back; our odds are 27% within 1 hour, 54% within 3, 67% within 6 and 91% within a day](docs/screenshots/boston.png) | ![The operator's step-free way round in full, and under it: we checked, lift 935, which it needs, is not on the broken list](docs/screenshots/way-round.png) | ![Are these odds right? We mark them live: 9 forecasts are saved and waiting](docs/screenshots/live-marks.png) |
+| Boston gives no time, so the odds are the only answer | We read the directions and check each lift they need | The first 9 forecasts, saved before the result was known |
+
+| The weakest lifts | A card for station staff |
+|---|---|
+| ![Plan around these lifts: one in ten of Boston's lifts caused 32% of its sudden outages, led by lift 901 at South Station with 68](docs/screenshots/weakest.png) | ![A card in large German words that says: I cannot use the stairs, this lift is not working, please help me find a step-free way](docs/screenshots/staff-card.png) |
+| One in ten of Boston's lifts caused 32% of its sudden outages | In the language of the city: here Vienna, with English below |
+
 Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhancement`.
 
 > Not affiliated with the MTA. Data obtained from MTA servers and stored on our own. No location, account or tracking data is collected.
@@ -72,6 +113,67 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 - **One rule everywhere:** the map, the lift page and the trip check call the same function, so they cannot disagree.
 - **No tracking, enforced:** the built page carries a Content Security Policy that lets the browser talk to this site and its own data files only. A browser test checks that a request to any other site is blocked.
 - **Safe when things fail:** no verdict from data over 10 minutes old, the MTA's promise when there are no odds, a list when the map is missing, and a plain message if a page crashes.
+
+## Running on AWS
+
+The real console on 2 January 2027. The account number and name are covered.
+
+```mermaid
+flowchart LR
+  MTA[MTA lift feed] --> R
+  W[Eight more<br/>rail systems] --> C
+  subgraph AWS
+    E[EventBridge<br/>Scheduler] --> R[Lambda<br/>recorder]
+    E --> C[Lambda<br/>cities]
+    E --> S[Lambda<br/>settle]
+    R --> B[(S3)]
+    C --> B
+    B --> S
+    S --> B
+    S --> P[(Amplify<br/>Postgres)]
+    B --> F[CloudFront]
+    A[Amplify<br/>hosting]
+    M[CloudWatch<br/>alarms] -. watch .-> R & C & S
+  end
+  A --> U((Rider's<br/>browser))
+  F --> U
+```
+
+**Amplify Gen 3 serves the site and holds the database.** New versions are tried on a preview address first, then go live.
+
+![Amplify overview for lift-odds: app status Live, the address, and a day of traffic](docs/screenshots/aws/overview.jpg)
+
+| Every deploy | The database |
+|---|---|
+| ![The list of deployments, preview then production, each one Succeeded in under 30 seconds](docs/screenshots/aws/deployments.jpg) | ![The production Postgres database: Ready, migration applied, continuous backup](docs/screenshots/aws/database.jpg) |
+| Preview first, then production, in under 30 seconds each | Postgres, built by [the migration in this repository](app/migrations) |
+
+**Outsiders can read the database but never change it.** We tried it ourselves from the public side, and Postgres refused each time. Those refusals are the only errors in the log, which is why the overview above shows a database error rate of 10.7%.
+
+![The database log: permission denied for table forecasts, permission denied for table outages](docs/screenshots/aws/database-logs.jpg)
+
+**Three small Lambdas do the work, each on its own clock:** New York every minute, eight more rail systems every 15 minutes, and the odds every 3 hours.
+
+| The functions | Their clocks |
+|---|---|
+| ![Three Lambda functions: lift-odds-recorder, lift-odds-cities and lift-odds-settle, all Python 3.12](docs/screenshots/aws/lambda.jpg) | ![Three EventBridge schedules, all enabled: every 15 minutes, every minute, every 3 hours](docs/screenshots/aws/schedules.jpg) |
+
+**The recorder runs every minute.** These are six hours of its first day: 5 runs in every 5 minutes (the blue line at the top) and no errors (the orange line at 0).
+
+![CloudWatch graph of the recorder from 9:00 to 14:50 UTC: a flat line at 5 runs per 5 minutes and a flat line at 0 errors](docs/screenshots/aws/recorder-graph.jpg)
+
+<details>
+<summary>Four alarms watch the three jobs</summary>
+
+<br/>
+
+![Four CloudWatch alarms, all OK: cities errors, recorder silent, recorder errors, settle errors](docs/screenshots/aws/alarms.jpg)
+
+One of them goes off when the recorder falls silent, because a job that never runs reports no errors. They do not send email yet: that needs an address (`AlarmEmail`) when the stack is deployed.
+
+</details>
+
+**It costs about $0.73 a month.** Nearly all of that is the recorder saving one file a minute to S3. Each job runs one copy at a time and a failed run is not repeated over and over, so a fault cannot run up the bill. Every limit is listed in the [runbook](docs/RUNBOOK.md).
 
 ## Status
 
@@ -87,7 +189,7 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 7 | Screens | Done: home, lift forecast for the whole city, check my trip (there and back, plus booked work), lift (now, later, exact time), reminder, card for station staff (in the language of the city), station records, replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
 | 8 | Public scorecard | Done: the test on real outages, then live forecasts that use only what was known when the lift broke, saved once and scored against "trust the sign" and "overall average" |
 | 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
-| 10 | Testing and hardening | Done: 121 Python tests, 119 unit tests, 64 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
+| 10 | Testing and hardening | Done: 121 Python tests, 120 unit tests, 73 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
 | + | Other cities | Done: eight readers, a job that records and learns, Boston tested on all of 2026, pages for every city. The job has run on AWS every 15 minutes since 2 January 2027 |
 | + | Ways round, live marks, weakest lifts, staff card in French and German | Done and live since 2 January 2027. Boston's first 9 forecasts were saved that day; each is marked a day later on [its page](https://lift-odds.amplify.app/cities/boston) |
 | 11 | Submission | Article, video script and checklist in `docs/submission/`. `[[FILL]]` marks what still needs the video, the bill or a real rider |
