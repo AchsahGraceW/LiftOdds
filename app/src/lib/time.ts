@@ -6,9 +6,14 @@ export function nyClock(d: Date): string {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: NY }).format(d)
 }
 
-export function nyDateTime(d: Date): string {
+const TEN_MONTHS = 300 * 86_400_000
+
+/** "Mon, Jan 4, 3:10 PM". Dates about 10 months away or more show the year: one lift has been out since October 2024. */
+export function nyDateTime(d: Date, now = new Date()): string {
+  const far = Math.abs(now.getTime() - d.getTime()) > TEN_MONTHS
   return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: NY,
+    weekday: 'short', month: 'short', day: 'numeric', year: far ? 'numeric' : undefined,
+    hour: 'numeric', minute: '2-digit', timeZone: NY,
   }).format(d)
 }
 
@@ -17,7 +22,7 @@ export function nyWhen(d: Date, now: Date): string {
   const day = (x: Date) => new Intl.DateTimeFormat('en-US', { dateStyle: 'short', timeZone: NY }).format(x)
   if (day(d) === day(now)) return nyClock(d)
   if (day(d) === day(new Date(now.getTime() + 86_400_000))) return `${nyClock(d)} tomorrow`
-  return nyDateTime(d)
+  return nyDateTime(d, now)
 }
 
 export function ago(from: Date, now: Date): string {

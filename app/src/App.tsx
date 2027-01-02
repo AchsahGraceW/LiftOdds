@@ -385,7 +385,7 @@ function LiftScreen(props: {
             <Icon name="sign" size="l" />
             <h2>What the sign says</h2>
             <p>
-              Out since {outage.since ? nyDateTime(new Date(outage.since)) : 'unknown'} ({outage.reason}).
+              Out since {outage.since ? nyDateTime(new Date(outage.since), now) : 'unknown'} ({outage.reason}).
             </p>
             <p className="time">
               <span>Promised back</span>
