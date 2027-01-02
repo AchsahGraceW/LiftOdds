@@ -11,6 +11,14 @@ On 16 April 2018 that happened at 47-50 Sts-Rockefeller Center. The sign said 9:
 
 That is normal. In the 12 months to November 2026, 369 New York City Transit lifts broke down 7,772 times and trapped people 1,542 times ([NY Open Data rc78-7x78](https://data.ny.gov/d/rc78-7x78)). Each time, the only thing a rider gets is one promised time, and nobody tells them how often it is right.
 
+## It is not only New York
+
+On 2 January 2027 we read the public broken-lift lists of nine rail systems in six countries: New York, Boston, Philadelphia, Chicago, Toronto, London, France's railway stations, Vienna and Cologne. **142 lifts were out. For 126 of them, riders were not told when they would be back.** No time, no day, not even a season. France alone had 88.
+
+[[FILL: upload docs/screenshots/cities.png here, or the same screen from the live site. Caption: "One square is one broken lift. Black means riders are not told when."]]
+
+About [1.3 billion people](https://www.who.int/news-room/fact-sheets/detail/disability-and-health), 1 in 6 of us, live with a significant disability, and [at least 80 million](https://www.ncbi.nlm.nih.gov/books/NBK600090/) need a wheelchair. Add everyone with a pram, a suitcase or a bad knee. In most cities, "out of order" is all they get.
+
 ## What Lift Odds does
 
 https://lift-odds.amplify.app · https://github.com/AchsahGraceW/LiftOdds · [[FILL: video URL]]
@@ -32,6 +40,8 @@ A **station page** asks which train you need, then lists its lifts from the stre
 
 An answer is only useful if you can act on it. So you can save a **reminder**: a calendar alarm for up to an hour before you travel, with a link back to the answer. The file is made on your phone, so we never learn where you are going. And at a broken lift, one tap fills the screen with **a card for station staff**: "I cannot use the stairs. This lift is not working. Please help me find a step-free way." It is for a noisy platform, or for a rider who cannot easily speak.
 
+**Other cities** have their own pages. In Boston, where the operator almost never gives a time, you still get an answer: "50-50 by 11:38 AM", with the chance for the next 1, 3, 6 and 24 hours.
+
 When it does not know enough, it says so and shows only the MTA's promise. On 1 January, five of the eight stations on the forecast were in that group: their lifts had been out so long that too few past outages compare. We tell the rider to plan as if they are out.
 
 ## Does it work? We tested it on outages it had never seen
@@ -51,6 +61,14 @@ We let the model learn only from outages before 16 April 2018. Then we asked it 
 
 Does 2018 still apply? The MTA's own figures suggest so: 4.9 hours out per outage in spring 2018, 4.7 hours in the last 12 months. The app switches to our own recording once that holds 50 outages like yours.
 
+### Does it work in another city?
+
+A method tuned on New York in 2018 could be lucky. So we took it to Boston, which publishes every alert since 2019. In 2026 its lifts went out 2,230 times without warning, and riders were given a return time for 65 of them. That is 3%.
+
+There is no promise to compare, so we had to find another clue, and it was the clock. A lift that breaks after midnight is typically out 5.2 hours, because it waits for the morning. One that breaks at 9 AM is out 2. We chose that rule on 2024 and 2025, then replayed all of 2026 once: 2,228 outages and 18,027 simulated riders. Every rider got an answer, and in every group of forecasts, what we said was within 5 points of what happened.
+
+The other seven cities have no past outages we could learn from. So a small job saves their lists every 15 minutes, and when it has seen 50 lifts break and come back in a city, that city's odds switch on by themselves. Until then the page says "we have no odds here yet" and shows the count.
+
 ## The aha moment
 
 We set out to build "wait or go". The test told us we had the question wrong.
@@ -59,12 +77,15 @@ Following our WAIT or GO advice lost 30.0 minutes on average when the other way 
 
 A second one, from the recorder: a failed check looks exactly like every lift being fixed. If the feed returns nothing, every outage seems to end at once. So the recorder saves a heartbeat every minute, and a lift must be missing from two good checks in a row before we count it as back.
 
+A third came from being careful. We were ready to write that Chicago tells riders nothing, because the return-time field was empty on all five of its alerts. Then we read the messages. Two of them had a date, buried in the fourth sentence. Now every reader searches the words as well as the fields, and the number we publish is one we can defend.
+
 ## How it works
 
 [[FILL: upload docs/architecture.png here]]
 
 - **Recorder:** a Python Lambda on an EventBridge Scheduler rule saves the full MTA feed to a private S3 bucket every minute, plus a heartbeat, and publishes a small `live.json` through CloudFront.
 - **Settle job:** every 3 hours it stitches the snapshots into outages, saves a forecast for each new outage using only what was known when the lift broke, scores old ones, writes to Amplify Postgres and publishes `odds.json`, `history.json` and `scorecard.json`.
+- **Cities job:** every 15 minutes a third small Lambda reads eight public lists in five different formats, follows each lift until it is back, and publishes `cities.json`. If one city's feed breaks, the other seven carry on, and a broken reply is never read as "all lifts working".
 - **App:** a static React site on AWS Amplify Gen 3. The odds are worked out in the browser from static files, so it keeps answering even if the database is paused. The map, the lift page and the trip check call the same function, so two screens can never disagree.
 - **Privacy, enforced:** "no tracking" is easy to write. We made the browser check it: the page carries a Content Security Policy that allows requests to our own site and data files only, and a test fails if anything else gets through.
 - **Database:** Amplify Gen 3 Postgres with row level security: the public can only read. Only the settle job writes, as `service_role` with a SigV4 signature. A database trigger refuses any edit to a saved forecast.

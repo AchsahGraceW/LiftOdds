@@ -12,11 +12,12 @@ Check every item against the [official rules](https://builder.aws.com/build/hack
 - [x] **Production** is live at https://lift-odds.amplify.app (2 January 2027), and the settle job writes to its database.
 - [ ] Set the GitHub repository variables `SITE_URL` (https://lift-odds.amplify.app) and `DATA_URL` (the `PublicDataUrl` output), so the uptime check starts.
 - [ ] Write to riders this week. Replies take time.
+- [ ] Cities job running on AWS, so each city's own record starts to grow. `<site>/cities` should say "checked ... minutes ago" with a number under 20.
 
 ## Required
 
 - [ ] Live URL opens in a private window on mobile data, and shows lift data that is seconds old. A live site is pass or fail: without it nothing else is judged.
-- [ ] `/forecast` and `/lift/EL144` open directly and after a refresh.
+- [ ] `/forecast`, `/cities/boston` and `/lift/EL144` open directly and after a refresh.
 - [ ] GitHub repo is public, with README and MIT licence (done: https://github.com/AchsahGraceW/LiftOdds).
 - [ ] `proof/` shows the Amplify skill installed and used (install and deploy output done; add session logs to `proof/03-sessions/`).
 - [ ] Video is public, under 3 minutes, captioned, names the AWS Amplify Your Ideas Competition aloud.
