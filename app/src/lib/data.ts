@@ -189,6 +189,16 @@ export interface PlacesFile {
   stations: Record<string, { ll: [number, number]; ada: number; n?: number; b?: number[]; o?: number[]; t?: number }>
 }
 
+/** scripts/build_network.py: our own map, drawn from station coordinates and open shoreline data. */
+export interface NetworkFile {
+  size: [number, number]
+  /** Complex ID, name, x, y, step-free (0 no, 1 yes, 2 one direction), borough, 1 if our lift map has its lifts. */
+  stations: [string, string, number, number, 0 | 1 | 2, string, 1?][]
+  tracks: string
+  land: string
+}
+
+export const loadNetwork = () => getJson<NetworkFile>('network.json')
 export const loadPlaces = () => getJson<PlacesFile>('places.json')
 export const loadBaseline = () => getJson<BaselineFile>('baseline.json')
 export const loadBacktest = () => getJson<BacktestFile>('backtest.json')
