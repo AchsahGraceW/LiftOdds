@@ -29,7 +29,8 @@ class BackendWriter:
     def _send(self, method, path, rows, prefer):
         for i in range(0, len(rows), BATCH):
             body = json.dumps(rows[i:i + BATCH], default=str).encode()
-            url = f"{self.base}/{path}"
+            # A plain comma (outage_id,seen_at) makes AWS refuse the signature, so encode it before signing.
+            url = f"{self.base}/{path}".replace(",", "%2C")
             req = self._AWSRequest(method=method, url=url, data=body,
                                    headers={"Content-Type": "application/json", "Prefer": prefer})
             self._SigV4Auth(self._creds.get_frozen_credentials(), "amplifygen3", self.region).add_auth(req)
