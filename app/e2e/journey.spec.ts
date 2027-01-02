@@ -97,7 +97,7 @@ test('check a trip there and back, and say which lift you do not use', async ({ 
 
 test('clean addresses: links, Back, reload and old # links', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'How it works' }).click()
+  await page.getByRole('link', { name: 'About', exact: true }).click()
   await expect(page).toHaveURL('/about')
   await page.getByRole('link', { name: 'Scorecard', exact: true }).click()
   await expect(page).toHaveURL('/scorecard')

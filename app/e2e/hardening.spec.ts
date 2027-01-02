@@ -41,7 +41,7 @@ test.describe('offline', () => {
     await expect(page.getByText(/MTA lift data checked .* ago/)).toBeVisible()
   })
 })
-for (const path of ['/', '/lift/EL144', '/replay', '/scorecard', '/about', '/trip/153/180-240', '/station/98', '/stations', '/forecast']) {
+for (const path of ['/', '/lift/EL144', '/replay', '/scorecard', '/about', '/trip/153/180-240', '/station/98', '/stations', '/forecast', '/cities', '/cities/boston']) {
   test(`no serious accessibility issues: ${path}`, async ({ page }) => {
     await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
     await page.goto(path)
@@ -62,7 +62,7 @@ test('no serious accessibility issues on the card for station staff', async ({ p
 
 test('no serious accessibility issues in dark mode', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  for (const path of ['/', '/lift/EL144', '/trip/153/180-240', '/scorecard', '/station/98', '/stations', '/forecast']) {
+  for (const path of ['/', '/lift/EL144', '/trip/153/180-240', '/scorecard', '/station/98', '/stations', '/forecast', '/cities', '/cities/boston']) {
     await page.goto(path)
     await page.reload()
     await expect(page.locator('h1')).toBeVisible()
@@ -74,7 +74,7 @@ test('no serious accessibility issues in dark mode', async ({ page }) => {
 
 test('nothing is cut off at 200% zoom', async ({ page }) => {
   await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
-  for (const [path, shows] of [['/lift/EL144', 'What usually happens'], ['/scorecard', 'Where it does not help'], ['/trip/153/180-240', 'How often these lifts break'], ['/station/98', 'Other stations with lifts nearby'], ['/forecast', 'What this cannot tell you'], ['/', 'Watch a real outage']]) {
+  for (const [path, shows] of [['/lift/EL144', 'What usually happens'], ['/scorecard', 'Where it does not help'], ['/trip/153/180-240', 'How often these lifts break'], ['/station/98', 'Other stations with lifts nearby'], ['/forecast', 'What this cannot tell you'], ['/cities', 'Where this comes from'], ['/cities/boston', 'Boston: lifts out now'], ['/', 'Watch a real outage']]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { name: shows })).toBeVisible()
     await page.evaluate(() => {
@@ -104,7 +104,7 @@ test('a crash on one page tells the rider what to do, and the other pages still 
   await page.goto('/lift/EL144')
   await expect(page.getByRole('alert')).toContainText('This page broke')
   await expect(page.getByRole('alert')).toContainText('it says nothing about your lift')
-  await page.getByRole('link', { name: 'How it works' }).click()
+  await page.getByRole('link', { name: 'About', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'How Lift Odds works' })).toBeVisible()
 })
 
@@ -120,7 +120,7 @@ test('the page may only talk to us: no other site is asked for anything', async 
   page.on('request', (r) => { if (!r.url().startsWith(baseURL!) && !/^(data|blob):/.test(r.url())) elsewhere.push(r.url()) })
   page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) blocked.push(m.text()) })
   await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
-  for (const path of ['/', '/lift/EL144', '/trip/153/180-240', '/station/98', '/forecast', '/scorecard', '/about']) {
+  for (const path of ['/', '/lift/EL144', '/trip/153/180-240', '/station/98', '/forecast', '/cities', '/cities/boston', '/scorecard', '/about']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }
