@@ -116,37 +116,19 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 
 ## Running on AWS
 
-The real console on 2 January 2027. The account number and name are covered.
-
-```mermaid
-flowchart LR
-  MTA[MTA lift feed] --> R
-  W[Eight more<br/>rail systems] --> C
-  subgraph AWS
-    E[EventBridge<br/>Scheduler] --> R[Lambda<br/>recorder]
-    E --> C[Lambda<br/>cities]
-    E --> S[Lambda<br/>settle]
-    R --> B[(S3)]
-    C --> B
-    B --> S
-    S --> B
-    S --> P[(Amplify<br/>Postgres)]
-    B --> F[CloudFront]
-    A[Amplify<br/>hosting]
-    M[CloudWatch<br/>alarms] -. watch .-> R & C & S
-  end
-  A --> U((Rider's<br/>browser))
-  F --> U
-```
+The picture above shows the parts. This is the real console on 2 January 2027, with the account number and name covered.
 
 **Amplify Gen 3 serves the site and holds the database.** New versions are tried on a preview address first, then go live.
 
 ![Amplify overview for lift-odds: app status Live, the address, and a day of traffic](docs/screenshots/aws/overview.jpg)
 
-| Every deploy | The database |
-|---|---|
-| ![The list of deployments, preview then production, each one Succeeded in under 30 seconds](docs/screenshots/aws/deployments.jpg) | ![The production Postgres database: Ready, migration applied, continuous backup](docs/screenshots/aws/database.jpg) |
-| Preview first, then production, in under 30 seconds each | Postgres, built by [the migration in this repository](app/migrations) |
+**Every deploy takes under 30 seconds,** on the preview and on the live site.
+
+![The list of deployments, on preview and production, each one Succeeded in 27 to 29 seconds](docs/screenshots/aws/deployments.jpg)
+
+**The history lives in Postgres,** built by [the migration in this repository](app/migrations) and backed up all the time.
+
+![The production Postgres database: Ready, migration applied, continuous backup](docs/screenshots/aws/database.jpg)
 
 **Outsiders can read the database but never change it.** We tried it ourselves from the public side, and Postgres refused each time. Those refusals are the only errors in the log, which is why the overview above shows a database error rate of 10.7%.
 
@@ -154,9 +136,9 @@ flowchart LR
 
 **Three small Lambdas do the work, each on its own clock:** New York every minute, eight more rail systems every 15 minutes, and the odds every 3 hours.
 
-| The functions | Their clocks |
-|---|---|
-| ![Three Lambda functions: lift-odds-recorder, lift-odds-cities and lift-odds-settle, all Python 3.12](docs/screenshots/aws/lambda.jpg) | ![Three EventBridge schedules, all enabled: every 15 minutes, every minute, every 3 hours](docs/screenshots/aws/schedules.jpg) |
+![Three Lambda functions: lift-odds-recorder, lift-odds-cities and lift-odds-settle, all Python 3.12](docs/screenshots/aws/lambda.jpg)
+
+![Three EventBridge schedules, all enabled: every 15 minutes, every minute, every 3 hours](docs/screenshots/aws/schedules.jpg)
 
 **The recorder runs every minute.** These are six hours of its first day: 5 runs in every 5 minutes (the blue line at the top) and no errors (the orange line at 0).
 
