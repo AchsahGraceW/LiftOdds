@@ -25,10 +25,11 @@ class FolderStore:
     def __init__(self, root):
         self.root = pathlib.Path(root)
 
-    def list(self, prefix):
+    def list(self, prefix, after=""):
         base = self.root / prefix
         files = base.rglob("*.json*") if base.is_dir() else []
-        return sorted(p.relative_to(self.root).as_posix() for p in files if p.suffix != ".tmp")
+        keys = (p.relative_to(self.root).as_posix() for p in files if p.suffix != ".tmp")
+        return sorted(k for k in keys if k > after)
 
     def get(self, key):
         return (self.root / key).read_bytes()
@@ -36,7 +37,7 @@ class FolderStore:
     def put(self, key, body, cache_seconds=60):
         path = self.root / key
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(body, encoding="utf-8", newline="\n")
+        path.write_bytes(body if isinstance(body, bytes) else body.encode())
 
     def put_new(self, key, body):
         path = self.root / key

@@ -1,7 +1,7 @@
 """Settle job Lambda: every 3 hours, turn raw snapshots into outages, odds and scores.
 
 Order (build plan Phase 6):
-  1. Read the raw snapshots and heartbeats (all of them; the recording is small enough).
+  1. Read the heartbeats and snapshots that are new since the last run.
   2. Stitch them into outages.
   3. Rebuild the odds.
   4. Make forecasts for new outages and score finished ones.
@@ -10,15 +10,18 @@ Order (build plan Phase 6):
 Step 6 always runs, even if step 5 fails, so the app keeps answering when Postgres is paused.
 
 Forecasts are also written to S3 under forecasts/<made_at>/<id>.json the first time they are
-made and never overwritten, so anyone can check they were written before the result.
+made and never overwritten. `made_at` is the moment the forecast is for and `written_at` is when this job
+saved it, up to 3 hours later (longer for recordings copied in from a PC).
 """
 import gzip
 import json
 import os
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from build_odds import build, outage_id
-from feed import FeedError, decode
+from feed import FeedError, decode, is_current, is_step_free_lift
 from model import MODEL_VERSION, PLANNED_REASONS, load_baseline
 from scorecard import make_forecasts, score, summarise
 from stitch import stitch
@@ -30,31 +33,63 @@ def _iso(t):
     return t.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if t else None
 
 
+STATE = "state/polls.json.gz"
+KEEP = ("equipment", "equipmenttype", "ADA", "outagedate", "estimatedreturntoservice", "reason", "isupcomingoutage")
+
+
+def _slim(raw):
+    """What the stitcher needs from one snapshot: the step-free lifts that are out now."""
+    try:
+        rows = decode(gzip.decompress(raw))
+    except (FeedError, OSError, EOFError):
+        return None
+    return [{k: r.get(k) for k in KEEP} for r in rows if is_step_free_lift(r) and is_current(r)]
+
+
 def load_polls(store):
-    """Read every heartbeat, and the raw body of each good one. Returns (polls, stats)."""
-    polls, stats = [], {"beats": 0, "good": 0, "failed": 0, "failed_kinds": {}}
-    for key in store.list("beats/"):
-        beat = json.loads(store.get(key))
-        stats["beats"] += 1
-        at = datetime.strptime(beat["at"], "%Y-%m-%dT%H-%M-%SZ").replace(tzinfo=timezone.utc)
-        rows = None
-        if beat.get("ok") and beat.get("key"):
-            try:
-                rows = decode(gzip.decompress(store.get(beat["key"])))
-            except (FeedError, OSError, KeyError):
-                rows = None
+    """Every check so far, as (time, rows or None), and counts of them. Returns (polls, stats).
+
+    Each heartbeat and snapshot is read from S3 once, ever. What matters from it is then kept in one
+    small file, or the job would read the whole recording again every 3 hours: slower and dearer each
+    day. The raw files stay the source of truth. Delete the state file and the next run rebuilds it,
+    which is also what to do after adding older heartbeats by hand.
+    """
+    state = {"through": "", "bodies": [], "polls": []}
+    if STATE in store.list("state/"):
+        try:
+            state = json.loads(gzip.decompress(store.get(STATE)))
+        except (OSError, EOFError, ValueError):
+            pass  # damaged: rebuild it from the raw files
+    bodies, polls = state["bodies"], state["polls"]  # a poll is [stamp, index into bodies or None, error]
+
+    new = list(store.list("beats/", after=state["through"]))
+    with ThreadPoolExecutor(8) as pool:
+        beats = [json.loads(b) for b in pool.map(store.get, new)]
+        keys = sorted({b["key"] for b in beats if b.get("ok") and b.get("key")})
+        seen = dict(zip(keys, pool.map(lambda k: _slim(store.get(k)), keys)))
+    index = {json.dumps(b): i for i, b in enumerate(bodies)}
+    for beat in beats:
+        rows = seen.get(beat.get("key")) if beat.get("ok") else None
         if rows is None:
-            stats["failed"] += 1
-            kind = beat.get("error_kind", "UNREADABLE")
-            stats["failed_kinds"][kind] = stats["failed_kinds"].get(kind, 0) + 1
-        else:
-            stats["good"] += 1
-        polls.append((at, rows))
+            polls.append([beat["at"], None, beat.get("error_kind", "UNREADABLE")])
+            continue
+        text = json.dumps(rows)
+        if text not in index:
+            index[text] = len(bodies)
+            bodies.append(rows)
+        polls.append([beat["at"], index[text], None])
     polls.sort(key=lambda p: p[0])
-    if polls:
-        stats["first"], stats["last"] = _iso(polls[0][0]), _iso(polls[-1][0])
-        stats["hours"] = round((polls[-1][0] - polls[0][0]).total_seconds() / 3600, 1)
-    return polls, stats
+    if new:
+        state["through"] = new[-1]
+        store.put(STATE, gzip.compress(json.dumps(state, separators=(",", ":")).encode()))
+
+    failed = Counter(kind for _, i, kind in polls if i is None)
+    stats = {"beats": len(polls), "good": len(polls) - failed.total(), "failed": failed.total(), "failed_kinds": dict(failed)}
+    out = [(datetime.strptime(at, "%Y-%m-%dT%H-%M-%SZ").replace(tzinfo=timezone.utc), None if i is None else bodies[i]) for at, i, _ in polls]
+    if out:
+        stats["first"], stats["last"] = _iso(out[0][0]), _iso(out[-1][0])
+        stats["hours"] = round((out[-1][0] - out[0][0]).total_seconds() / 3600, 1)
+    return out, stats
 
 
 def forecast_key(f):
@@ -79,12 +114,13 @@ def run(store, db=None, now=None, log=print, baseline=()):
             fid = forecast_key(f)
             f["id"] = fid
             forecasts.append(f)
-            if fid not in existing:
+            name = fid.replace("|", "_")
+            if name not in existing:  # asking S3 again for each old forecast would cost a write every time
                 body = {"id": fid, "outage": outage_id(o), "made_at": _iso(f["made_at"]),
                         "horizon": f["horizon_label"], "horizon_min": f["horizon_min"],
                         "chances": f["chances"], "sample_size": f["sample_size"], "group": f["group"],
                         "model_version": f["model_version"], "written_at": _iso(now)}
-                store.put_new(f"forecasts/{f['made_at']:%Y/%m/%d}/{fid.replace('|', '_')}.json", json.dumps(body))
+                store.put_new(f"forecasts/{f['made_at']:%Y/%m/%d}/{name}.json", json.dumps(body))
     scored = []
     for f in forecasts:
         r = score(f, f["outage"], now)
@@ -122,8 +158,8 @@ class S3Store:
     def __init__(self, s3, bucket):
         self.s3, self.bucket = s3, bucket
 
-    def list(self, prefix):
-        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix):
+    def list(self, prefix, after=""):
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix, StartAfter=after):
             for obj in page.get("Contents", []):
                 yield obj["Key"]
 
@@ -131,8 +167,8 @@ class S3Store:
         return self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
 
     def put(self, key, body, cache_seconds=60):
-        self.s3.put_object(Bucket=self.bucket, Key=key, Body=body.encode(), ContentType="application/json",
-                           CacheControl=f"public, max-age={cache_seconds}")
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=body if isinstance(body, bytes) else body.encode(),
+                           ContentType="application/json", CacheControl=f"public, max-age={cache_seconds}")
 
     def put_new(self, key, body):
         """Write only if the key does not exist yet: a forecast is never overwritten."""

@@ -19,16 +19,21 @@ class MemStore:
     def __init__(self):
         self.o = {}
 
-    def list(self, prefix):
-        return sorted(k for k in self.o if k.startswith(prefix))
+        self.reads = []
+        self.new_writes = 0
+
+    def list(self, prefix, after=""):
+        return sorted(k for k in self.o if k.startswith(prefix) and k > after)
 
     def get(self, key):
+        self.reads.append(key)
         return self.o[key]
 
     def put(self, key, body, cache_seconds=60):
         self.o[key] = body.encode() if isinstance(body, str) else body
 
     def put_new(self, key, body):
+        self.new_writes += 1
         self.o.setdefault(key, body.encode())
 
 
@@ -94,10 +99,12 @@ class SettleTests(unittest.TestCase):
         settle.run(self.store, now=self.now, log=lambda *_: None)
         keys = [k for k in self.store.o if k.startswith("forecasts/")]
         self.assertTrue(keys)
+        self.assertEqual(self.store.new_writes, len(keys))
         before = {k: self.store.o[k] for k in keys}
         settle.run(self.store, now=self.now + timedelta(hours=3), log=lambda *_: None)
         for k, v in before.items():
             self.assertEqual(self.store.o[k], v)  # same bytes: not rewritten
+        self.assertEqual(self.store.new_writes, sum(k.startswith("forecasts/") for k in self.store.o))  # nor even tried
 
     def test_forecasts_use_only_earlier_outages(self):
         settle.run(self.store, now=self.now, log=lambda *_: None)
@@ -117,6 +124,29 @@ class SettleTests(unittest.TestCase):
         settle.run(self.store, now=self.now, log=lambda *_: None)
         b = json.loads(self.store.o["public/odds.json"])["rows"]
         self.assertEqual(a, b)
+
+
+    def test_each_check_is_read_once_and_the_answer_is_the_same(self):
+        quiet = dict(log=lambda *_: None)
+        late = {k: self.store.o.pop(k) for k in list(self.store.o) if k.startswith("beats/") and k > "beats/2027-01-02T20"}
+        settle.run(self.store, now=self.now, **quiet)
+        self.store.o.update(late)
+        self.store.reads.clear()
+        settle.run(self.store, now=self.now, **quiet)
+        beats = [k for k in self.store.reads if k.startswith("beats/")]
+        self.assertEqual(sorted(beats), sorted(late))  # only the new ones
+        in_steps = json.loads(self.store.o["public/odds.json"])
+
+        del self.store.o[settle.STATE]  # rebuilt from the raw files, in one go
+        settle.run(self.store, now=self.now, **quiet)
+        self.assertEqual(json.loads(self.store.o["public/odds.json"]), in_steps)
+
+    def test_a_damaged_state_file_is_rebuilt(self):
+        settle.run(self.store, now=self.now, log=lambda *_: None)
+        good = self.store.o["public/odds.json"]
+        self.store.o[settle.STATE] = b"not gzip"
+        settle.run(self.store, now=self.now, log=lambda *_: None)
+        self.assertEqual(self.store.o["public/odds.json"], good)
 
 
 class ScoreTests(unittest.TestCase):
