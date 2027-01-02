@@ -12,7 +12,9 @@ Check every item against the [official rules](https://builder.aws.com/build/hack
 - [x] **Production** is live at https://lift-odds.amplify.app (2 January 2027), and the settle job writes to its database.
 - [ ] Set the GitHub repository variables `SITE_URL` (https://lift-odds.amplify.app) and `DATA_URL` (the `PublicDataUrl` output), so the uptime check starts.
 - [ ] Write to riders this week. Replies take time.
-- [ ] Cities job running on AWS, so each city's own record starts to grow. `<site>/cities` should say "checked ... minutes ago" with a number under 20.
+- [x] Cities job running on AWS, so each city's own record starts to grow (2 January 2027). `<site>/cities` should say "checked ... minutes ago" with a number under 20.
+- [ ] Cities job updated, so Boston's odds are saved and marked. The sooner it runs, the more marks there are on 15 January. `<site>/cities/boston` should show "We mark them live".
+- [ ] A French speaker and a German speaker have read the staff card (`/cities/france`, `/cities/vienna`).
 
 ## Required
 

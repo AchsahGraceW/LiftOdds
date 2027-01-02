@@ -40,7 +40,7 @@ A **station page** asks which train you need, then lists its lifts from the stre
 
 An answer is only useful if you can act on it. So you can save a **reminder**: a calendar alarm for up to an hour before you travel, with a link back to the answer. The file is made on your phone, so we never learn where you are going. And at a broken lift, one tap fills the screen with **a card for station staff**: "I cannot use the stairs. This lift is not working. Please help me find a step-free way." It is for a noisy platform, or for a rider who cannot easily speak.
 
-**Other cities** have their own pages. In Boston, where the operator almost never gives a time, you still get an answer: "50-50 by 11:38 AM", with the chance for the next 1, 3, 6 and 24 hours.
+**Other cities** have their own pages. In Boston, where the operator almost never gives a time, you still get an answer: "50-50 by 11:38 AM", with the chance for the next 1, 3, 6 and 24 hours. You also get the operator's own step-free way round, and we check that the lifts it needs are working. In France, Vienna or Cologne the card for station staff is in French or German, with English below.
 
 When it does not know enough, it says so and shows only the MTA's promise. On 1 January, five of the eight stations on the forecast were in that group: their lifts had been out so long that too few past outages compare. We tell the rider to plan as if they are out.
 
@@ -66,6 +66,10 @@ Does 2018 still apply? The MTA's own figures suggest so: 4.9 hours out per outag
 A method tuned on New York in 2018 could be lucky. So we took it to Boston, which publishes every alert since 2019. In 2026 its lifts went out 2,230 times without warning, and riders were given a return time for 65 of them. That is 3%.
 
 There is no promise to compare, so we had to find another clue, and it was the clock. A lift that breaks after midnight is typically out 5.2 hours, because it waits for the morning. One that breaks at 9 AM is out 2. We chose that rule on 2024 and 2025, then replayed all of 2026 once: 2,228 outages and 18,027 simulated riders. Every rider got an answer, and in every group of forecasts, what we said was within 5 points of what happened.
+
+Boston also taught us something we had not thought to ask. When a lift is out, it tells riders another step-free way, and that way often needs another lift. We read every message of 2026 and looked up whether that other lift was working. Of 1,820 times, it was on the broken list as well 124 times: about once every three days, the advice led to a second broken lift. Now the app checks each way round and says so first.
+
+And we keep marking ourselves. The first odds we give for each outage in Boston are saved before anyone knows how it ends, and marked a day later on the page. [[FILL: how many are marked by now, and how they did, from the live site at /cities/boston]]
 
 The other seven cities have no past outages we could learn from. So a small job saves their lists every 15 minutes, and when it has seen 50 lifts break and come back in a city, that city's odds switch on by themselves. Until then the page says "we have no odds here yet" and shows the count.
 
