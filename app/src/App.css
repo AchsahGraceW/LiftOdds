@@ -1758,9 +1758,10 @@ ol.near li::marker {
 
 @media (max-width: 30rem) {
   .toplinks {
-    gap: 0 0.8rem;
+    justify-content: space-between;
+    gap: 0 0.5rem;
     font-size: 0.9rem;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
   }
 
   .sky-map .switch {
@@ -1964,4 +1965,164 @@ ol.near li::marker {
   font-size: 1.15rem;
   font-weight: 500;
   letter-spacing: 0;
+}
+
+/* ---------- Other cities ---------- */
+
+/* One square per broken lift. Black means nobody says when it will be back. */
+.squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.squares i,
+.squares-key i {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--fg);
+  border-radius: 4px;
+  background: var(--fg);
+}
+
+.squares .told-rough,
+.squares-key .told-rough {
+  background: linear-gradient(135deg, var(--sign) 50%, var(--fg) 50%);
+}
+
+.squares .told-time,
+.squares-key .told-time {
+  background: var(--sign);
+}
+
+.band .squares {
+  margin: 1.25rem 0;
+}
+
+.squares-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.squares-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wide-stats dd {
+  font-size: clamp(3rem, 10vw, 5rem);
+}
+
+.cities {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 2.5rem;
+}
+
+.cities li {
+  border-top: 2px solid var(--line);
+}
+
+.cities li:last-child {
+  border-bottom: 2px solid var(--line);
+}
+
+.cities a {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: 0.25rem 1.5rem;
+  padding: 1rem 0;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.cities a:hover .city-name strong {
+  text-decoration: underline;
+}
+
+.city-name strong {
+  display: block;
+  font-size: 1.45rem;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.city-name span {
+  color: var(--muted);
+}
+
+@media (max-width: 40rem) {
+  .cities a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cities ~ .card p {
+  max-width: 46rem;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(3rem, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.progress progress {
+  width: 100%;
+  height: 0.9rem;
+  accent-color: var(--ours);
+}
+
+.outages {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+}
+
+.outages h2 {
+  margin: 0 0 0.25rem;
+}
+
+.outages p {
+  margin: 0.25rem 0;
+}
+
+/* Chance it is back within 1, 3, 6 and 24 hours, in the colours of the New York answers. */
+.hours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.7rem, 1fr));
+  gap: 4px;
+  margin: 0.75rem 0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.hours div {
+  padding: 0.6rem 0.6rem;
+  color: #fff;
+  background: #a82315;
+}
+
+.hours .maybe {
+  color: var(--ink);
+  background: var(--sign);
+}
+
+.hours .rely {
+  background: #0b6b34;
+}
+
+.hours dd {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.04em;
 }

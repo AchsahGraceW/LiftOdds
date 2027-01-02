@@ -105,7 +105,7 @@ export function Evidence() {
   )
 }
 
-function Bars({ caption, rows, max }: { caption: string; max?: number; rows: { name: string; value: number; text: string; ours?: boolean }[] }) {
+export function Bars({ caption, rows, max }: { caption: string; max?: number; rows: { name: string; value: number; text: string; ours?: boolean }[] }) {
   const top = max ?? Math.max(...rows.map((r) => r.value))
   return (
     <figure className="chart">
@@ -127,7 +127,7 @@ function Bars({ caption, rows, max }: { caption: string; max?: number; rows: { n
 }
 
 /** Each dot is one group of forecasts. On the dashed line, what we said is what happened. */
-function Calibration({ bins, checks }: { bins: BacktestFile['calibration']; checks: number }) {
+export function Calibration({ bins, checks }: { bins: BacktestFile['calibration']; checks: number }) {
   const [at, setAt] = useState<number | null>(null)
   const W = 320
   const pad = { l: 44, r: 20, t: 12, b: 40 }
