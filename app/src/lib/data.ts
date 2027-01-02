@@ -198,6 +198,65 @@ export interface NetworkFile {
   land: string
 }
 
+// ---------- Other cities ----------
+
+/** jobs/world.py: one lift that is out in another city. */
+export interface CityOutage {
+  lift: string
+  station: string
+  where?: string
+  since?: string
+  /** Out since at least this time: the city's list gives no start, so this is when we first saw it. */
+  seen?: string
+  /** What riders are told: a day or time, or else only a rough period such as "spring 2027". */
+  promised?: string
+  about?: string
+  planned?: boolean
+  odds?: { n: number; back: number[]; half: number | null } | null
+}
+
+export interface City {
+  id: string
+  name: string
+  country: string
+  tz: string
+  checked_at: string
+  ok: boolean
+  lifts: number | null
+  outages: CityOutage[]
+  /** Finished outages we have recorded there ourselves, and what its odds learn from. */
+  recorded: number
+  began?: string
+  basis: 'history' | 'recording' | null
+}
+
+export interface CitiesFile {
+  checked_at: string
+  /** Minutes from now that each chance in `odds.back` is for. */
+  horizons: number[]
+  /** Finished outages a city needs before it gets odds from our own recording. */
+  needs: number
+  cities: City[]
+}
+
+/** scripts/build_cities.py: Boston's outages since 2019, and our odds tested on all of 2026. */
+export interface BostonFile {
+  data_to: string
+  years: Record<string, { outages: number; told: number; half_back_min: number; nine_in_ten_back_min: number; over_a_day: number }>
+  by_hour: { from: number; n: number; half_back_min: number }[]
+  test_2026: {
+    outages: number
+    riders: number
+    answered: number
+    checks: number
+    calibration: { bin: string; n: number; said: number; happened: number }[]
+    out_over_12h: { within_min: number; n: number; said: number; happened: number }[]
+    sure: { said: number; right: number }
+  }
+}
+
+export const loadCities = () => getJson<CitiesFile>('cities.json', { remote: true, cacheKey: 'cities' })
+export const loadBoston = () => getJson<BostonFile>('boston.json')
 export const loadNetwork = () => getJson<NetworkFile>('network.json')
 export const loadPlaces = () => getJson<PlacesFile>('places.json')
 export const loadBaseline = () => getJson<BaselineFile>('baseline.json')

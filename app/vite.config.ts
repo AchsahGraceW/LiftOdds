@@ -36,7 +36,7 @@ function localRecording(): Plugin {
     name: 'local-recording',
     configureServer(server) {
       server.middlewares.use('/data', (req, res, next) => {
-        const name = /^\/(live|status|odds|history|scorecard)\.json(\?|$)/.exec(req.url ?? '')?.[1]
+        const name = /^\/(live|status|odds|history|scorecard|cities)\.json(\?|$)/.exec(req.url ?? '')?.[1]
         if (!name) return next()
         readFile(new URL(`${name}.json`, folder)).then(
           (body) => res.setHeader('Content-Type', 'application/json').end(body),
