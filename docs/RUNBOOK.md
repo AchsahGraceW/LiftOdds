@@ -3,7 +3,8 @@
 ## Prerequisites (once per machine)
 
 - AWS CLI v2, latest (includes `aws amplifygen3` and `aws agent-toolkit`)
-- AWS SAM CLI (`pip install aws-sam-cli` works if the installer fails)
+- AWS SAM CLI (`uv tool install aws-sam-cli`, or `pip install aws-sam-cli`). `sam build` needs Python 3.12 on the PATH.
+- To stop the AWS tools reporting usage: set `SAM_CLI_TELEMETRY=0` and `AWS_CLI_SESSION_ID_DISABLED=true`, and run `aws amplifygen3 telemetry disable`
 - Docker Desktop, for the local Amplify backend
 - Python 3.12 and Node 24 or later
 - Sign in: `aws login` (or `aws sso login`), then check with `aws amplifygen3 app list`
@@ -16,15 +17,21 @@ Use one region for everything: **us-east-1** (set in `infra/samconfig.toml`).
 cd infra
 sam validate --lint
 sam build
-sam deploy --guided --parameter-overrides AlarmEmail=you@example.com
+sam deploy --disable-rollback
 ```
 
-1. Confirm the SNS subscription email, or alarms go nowhere.
+`--disable-rollback` keeps what worked if one part fails, so you can fix that part and run `sam deploy` again. Without it, one refused setting deletes everything.
+
+In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` before commands that take a name like `/aws/lambda/...`, or Git Bash turns it into a Windows path.
+
+1. Alarm emails are off until you give an address: add `--parameter-overrides AlarmEmail=you@example.com`, then confirm the email AWS sends, or alarms go nowhere.
 2. Note the outputs: `DataBucketName`, `PublicDataUrl`, `RecorderFunctionName`.
 3. Check the first run:
    ```bash
    aws logs tail /aws/lambda/lift-odds-recorder --since 10m
    curl -s <PublicDataUrl>/status.json
+   # What a browser asks for. The reply must have Access-Control-Allow-Origin, or the site shows no live data:
+   curl -sI -H "Origin: https://x.example" -H "Cache-Control: max-age=0" <PublicDataUrl>/live.json
    ```
 4. Save the deploy output to `proof/02-recorder/deploy-<date>.txt` (mask the account ID).
 
@@ -32,7 +39,7 @@ After the Amplify backend exists, redeploy with its URL and branch ARN so the se
 
 ```bash
 aws amplifygen3 backend info -e production --output json    # BackendUrl, BranchArn
-sam deploy --parameter-overrides AlarmEmail=... BackendUrl=<BackendUrl> BackendBranchArn=<BranchArn>
+sam deploy --parameter-overrides BackendUrl=<BackendUrl> BackendBranchArn=<BranchArn>
 ```
 
 ### Move the local recording to S3
@@ -41,6 +48,13 @@ sam deploy --parameter-overrides AlarmEmail=... BackendUrl=<BackendUrl> BackendB
 
 ```bash
 aws s3 sync data/recording s3://<DataBucketName> --exclude "public/*"
+```
+
+Then delete the settle job's running summary and run the job once. It reads only checks newer than its summary, so without this it would skip the older ones you just added:
+
+```bash
+aws s3 rm s3://<DataBucketName>/state/polls.json.gz
+aws lambda invoke --function-name lift-odds-settle --cli-read-timeout 310 out.json
 ```
 
 Stop the local recorder once the Lambda has run for a few minutes.
@@ -63,29 +77,60 @@ python scripts/recorder_stats.py <DataBucketName> 24
 
 ## Deploy the app (Amplify Gen 3)
 
+Deploy the recorder first: the app needs its `PublicDataUrl`. The order below matters. The first deploy creates the app, and a variable only reaches the site on the **next** deploy, because Vite writes it into the page when it builds.
+
 ```bash
 cd app
-npm run build                       # check it builds locally first
-aws amplifygen3 deploy              # preview
-# open the Visit: URL, check it, then with a yes from the team:
-aws amplifygen3 deploy -e production
+npm ci && npm test && npm run build && npx playwright test   # all green before you deploy
+
+# 1. Creates the app, its database and the preview site. It has no live data yet.
+aws amplifygen3 deploy
+
+# 2. Each environment has its own variables, so set the data address in both.
+aws amplifygen3 var set VITE_DATA_URL <PublicDataUrl>
+aws amplifygen3 var set VITE_DATA_URL <PublicDataUrl> --env production
+
+# 3. Deploy preview again. Open the preview URL and check it (list below).
+aws amplifygen3 deploy
+
+# 4. With a yes from the team:
+aws amplifygen3 deploy --env production
+
+# 5. Now you know the public address. Set it so link previews show a picture, and deploy once more.
+aws amplifygen3 var set VITE_SITE_URL https://<the production address> --env production
+aws amplifygen3 deploy --env production
 ```
 
-After each deploy, open `<site>/lift/EL144` directly and refresh it. If it is a 404, check `spa_fallback` in `app/amplify.jsonc`.
+Check after every deploy:
 
-Set `VITE_DATA_URL` to the `PublicDataUrl` so the site reads live files from CloudFront:
+- The home page says "MTA lift data checked ... seconds ago". "No lift data yet" means `VITE_DATA_URL` was not set before that deploy.
+- Open `<site>/lift/EL144` directly and refresh it. If it is a 404, check `spa_fallback` in `app/amplify.jsonc`.
+- `<site>/forecast` shows the map, and the time slider changes it.
+- The browser console shows no "Content Security Policy" message. The policy allows this site and the `VITE_DATA_URL` address only.
+
+No visitor tracking (already set for this app; do it again if you ever recreate it). Amplify's defaults set a cookie that holds people on an old version for a day, and log 5% of production visits. Both need a deploy to take effect:
 
 ```bash
-aws amplifygen3 var set VITE_DATA_URL <PublicDataUrl> -e production
+for e in preview production; do aws amplifygen3 env edit --skew-protection disable --env $e; done
+aws amplifygen3 logs-config edit --access-log-cwl-sampling-rate 0 -e production
 ```
+
+Things that catch people out:
+
+- **Do not run `aws amplifygen3 local init` or `local backend add` without checking `git diff` after.** They rewrite `amplify.jsonc` and silently drop `spa_fallback` and the comments. Without `spa_fallback`, every link except the home page is a 404.
+- Migrations are read only from `app/migrations/`, next to `amplify.jsonc`. A `migrations/` folder anywhere else is ignored with no warning.
+- If a migration fails, the deploy stops with `MIGRATION_FAILED` and the old site stays up. `npm test` runs the same SQL first, so this should not happen.
+- A deploy from a Git push does not create the database. Do the first deploy from the command line.
+- After connecting the settle job to a database, run it once and check for `"db_ok": true`. It publishes its files even when the database write fails, so the site looks fine either way.
+- The database that matters is production's. Use its URL and branch ARN when you redeploy the settle job.
 
 ## Restart the recorder
 
 The recorder runs on an EventBridge Scheduler schedule created by the stack.
 
 ```bash
-aws scheduler list-schedules --name-prefix lift-odds
-aws scheduler get-schedule --name <name>          # check State is ENABLED
+aws scheduler get-schedule --name RecorderFunctionEveryMinute --query State   # should be ENABLED
+aws scheduler get-schedule --name SettleFunctionEvery3Hours --query State
 sam deploy                                        # recreates it if it was changed or deleted
 ```
 
@@ -119,13 +164,27 @@ While it is paused, the main answer still works: it reads only static files. Onl
 | Feed sends an empty list | Last good data with its age, not "all lifts working" | `tests/test_recorder.py` empty feed; `e2e/journey.spec.ts` empty feed |
 | Feed adds an unknown lift | Listed with its MTA text, marked unverified | `e2e/hardening.spec.ts` unknown lift |
 | Flight mode | The last answer with its age | `e2e/hardening.spec.ts` offline |
+| A page crashes | "This page broke", and what to do at the station. Other pages still work | `e2e/hardening.spec.ts` crash; broken feed row |
+| The map file is missing | The forecast list still gives every answer | `e2e/forecast.spec.ts` lost map |
+| Code tries to contact another site | The browser refuses | `e2e/hardening.spec.ts` only talk to us |
 
 Still to check by hand on a real phone: the main task with slow 3G simulated, with TalkBack or VoiceOver on, and with your eyes closed.
 
-## Costs to watch
+## Costs, and what limits them
 
-- Recorder Lambda: about 43,200 runs a month at 128 MB. Settle Lambda: about 240 runs a month.
-- S3: about 4 PUTs per recorder run, so about 173,000 PUTs a month. Check current S3 request pricing before quoting a figure.
-- CloudFront: small JSON files, cached for 30 seconds.
-- Amplify Basic plan: 5 vCPU-hours of build and server time and 100 BCU-hours of database per month. Check `aws amplifygen3 app get` before submitting and keep at least half of each for the judging period.
-- Set an AWS Budgets alert at $5 before deploying.
+An AWS Budget only sends an email. It does not stop spending, so the limits are in the services themselves. Prices are for us-east-1, read from the AWS price list on 2 January 2027. Everything together is about **$0.70 a month**.
+
+| Part | Use in a month | Cost | What stops it growing |
+|---|---|---|---|
+| Amplify Basic plan | Site, builds, Postgres | $0 | The plan has no overage: it pauses at 5 vCPU-hours, 100 GB, 1M requests or 100 BCU-hours |
+| CloudFront flat-rate **Free** plan | `live.json` and the other public files | $0 | No overage charges, whatever the traffic |
+| S3 writes | About 136,500 | $0.68 | One run a minute, one run at a time (`ReservedConcurrentExecutions: 1`), no retries |
+| S3 reads | The settle job reads each file once | $0.02 | The summary in `state/polls.json.gz` |
+| S3 storage | Well under 1 GB | $0 | The plan's 5 GB of S3 credit |
+| Lambda, Scheduler, logs, alarms | About 43,400 runs | $0 | Inside the always-free amounts; logs are kept 14 days |
+
+- **Use only the Free CloudFront plan.** The paid ones cannot be cancelled inside the month. An account can have 3 Free plans.
+- The Free plan refuses a distribution that has a cheaper `PriceClass`, a custom cache policy, a custom headers policy, or a firewall rule that looks at the address. The error only says "not eligible for this subscription tier".
+- The plan needs the firewall (`PublicFirewall`) and pays for it. Without the plan, the firewall alone costs about $5 a month, so delete both or neither.
+- A small CloudFront function (`PublicFilesOnly`) lets through our five public files and answers 404 for every other address, so nobody can run up S3 reads by asking for made-up names.
+- Before submitting, check `aws amplifygen3 app get --app lift-odds` and keep at least half of each allowance for the judging period.
