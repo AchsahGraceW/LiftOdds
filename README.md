@@ -38,15 +38,33 @@ What it does not do: save time on the platform. Lifts rarely return within the h
 
 The outages, promises and return times are real. The riders are simulated: one every 30 minutes while each lift was out.
 
+## It is not only New York
+
+Lift Odds also reads the public broken-lift lists of eight more rail systems: Boston, Philadelphia, Chicago, Toronto, London, France's railway stations, Vienna and Cologne. On 2 January 2027, nine systems in six countries listed **142 lifts out. For 126 of them, riders were not told when they would be back**: no time, no day, not even a season.
+
+![Broken lifts in nine rail systems, one square each. Nearly all are black: riders are not told when](docs/screenshots/cities.png)
+
+Where there is no sign to check, the odds can be the only answer a rider has. So we tested them in a second city. Boston publishes every alert since 2019, and in 2026 it gave riders a return time for 65 of 2,230 sudden lift outages (3%).
+
+| Boston, all of 2026 (`python scripts/build_cities.py`) | |
+|---|---|
+| Outages replayed, each knowing only the year before it | 2,228 |
+| Simulated riders who got an answer | 18,027 of 18,027 |
+| Largest gap between what we said and what happened, over 10 groups and 72,108 forecasts | 5 points |
+| Brier score, against giving every rider the same average answer | **0.162** against 0.193 |
+
+The best clue is the clock: a lift that broke after midnight was typically out 5.2 hours, one that broke at 9 AM 2 hours. The other seven cities have no past outages we could learn from, so we record them. A city gets odds by itself after 50 recorded outages. Until then the app says it does not know.
+
 Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhancement`.
 
 > Not affiliated with the MTA. Data obtained from MTA servers and stored on our own. No location, account or tracking data is collected.
 
 ## How it works
 
-![Architecture: a Lambda records the MTA feed every minute, a second one turns it into odds every 3 hours, and the site on AWS Amplify works out every answer in the browser from static files](docs/architecture.svg)
+![Architecture: a Lambda records the MTA feed every minute, another reads eight more rail systems every 15 minutes, a third turns New York into odds every 3 hours, and the site on AWS Amplify answers in the browser from static files](docs/architecture.svg)
 
 - **The odds:** the 50 most similar past outages that had *also* lasted this long (same reason, closest promised length), counted with Kaplan-Meier so that outages still open are not dropped. All other outages count a little too. The same method runs in Python and in the browser, and a shared fixture keeps the two equal.
+- **Other cities:** one small Lambda reads eight lists in five formats every 15 minutes. It learns from lifts that broke at about the same time of day, because there is no promised time to compare. One broken feed never affects the others, and never reads as "all lifts working".
 - **One rule everywhere:** the map, the lift page and the trip check call the same function, so they cannot disagree.
 - **No tracking, enforced:** the built page carries a Content Security Policy that lets the browser talk to this site and its own data files only. A browser test checks that a request to any other site is blocked.
 - **Safe when things fail:** no verdict from data over 10 minutes old, the MTA's promise when there are no odds, a list when the map is missing, and a plain message if a page crashes.
@@ -65,7 +83,8 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 7 | Screens | Done: home, lift forecast for the whole city, check my trip (there and back, plus booked work), lift (now, later, exact time), reminder, card for station staff, station records, replay of 1,114 real outages with the real result, about. Screen reader and slow-3G checks on a real phone still to do |
 | 8 | Public scorecard | Done: the test on real outages, then live forecasts that use only what was known when the lift broke, saved once and scored against "trust the sign" and "overall average" |
 | 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
-| 10 | Testing and hardening | Done: 83 Python tests, 105 unit tests, 49 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
+| 10 | Testing and hardening | Done: 108 Python tests, 114 unit tests, 60 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
+| + | Other cities | Done: eight readers, a job that records and learns, Boston tested on all of 2026, pages for every city. The job is ready in `infra/` and starts with the next `sam deploy`; until then the site shows its bundled copy of 2 January, with its age |
 | 11 | Submission | Article, video script and checklist in `docs/submission/`. `[[FILL]]` marks what still needs the video, the bill or a real rider |
 
 ## Layout
@@ -73,8 +92,8 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 ```
 app/             React + TypeScript + Vite site (static, deployed on Amplify)
 app/migrations/  Amplify Postgres migrations (SQL). Amplify reads them only from here
-jobs/            Python Lambda jobs: recorder, stitch, odds, score
-infra/           AWS SAM template for the recorder and settle jobs
+jobs/            Python Lambda jobs: recorder, stitch, odds, score, other cities
+infra/           AWS SAM template for the recorder, settle and cities jobs
 data/            Lift map, route files, SOURCES.md
 docs/            Runbook, architecture, screenshots and submission text
 scripts/         One-off data tools (feed sampling, downloads)
@@ -113,6 +132,15 @@ python scripts/then_and_now.py                        # MTA yearly totals: is 20
 python scripts/build_places.py                        # each station's breakdowns, hours out and location
 python scripts/build_network.py                       # the map: stations, tracks and shoreline
 python scripts/build_model_cases.py                   # after changing jobs/model.py, so the browser version is checked against it
+```
+
+The Boston test needs two more packages and takes about a minute:
+
+```bash
+pip install pyarrow fsspec aiohttp requests
+python scripts/build_cities.py --download             # lift closures since 2019, from a 137 MB public file
+python scripts/build_cities.py                        # test on 2026; add --tune to see how the settings were chosen
+python scripts/build_cities.py --snapshot             # read all eight cities once, no AWS needed
 ```
 
 ## Record without AWS
