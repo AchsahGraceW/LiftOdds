@@ -75,3 +75,38 @@ The MTA's [data feed terms](https://new.mta.info/developers/terms-and-conditions
 
 - Hours out of service per outage, NYC Transit lifts, from rc78-7x78: 4.86 in March to May 2018, 4.69 in December 2025 to November 2026. This includes planned work, which the MTA does not split out.
 - In those last 12 months: 369 lifts, 7,772 unscheduled outages, 1,542 entrapments.
+
+## Other cities (`jobs/cities.py`, `scripts/build_cities.py`), checked 2 January 2027
+
+All are public lists that answer without a key or an account. We read each one every 15 minutes with a plain program name, keep only the broken-lift entries, and never let a visitor's browser contact them.
+
+| City | Source | Terms | What it says about the return |
+|---|---|---|---|
+| Boston | [MBTA alerts](https://api-v3.mbta.com/docs/swagger/index.html) | [MassDOT developers licence](https://www.mbta.com/developers): credit MassDOT, no logos | An end time field, nearly always empty for breakdowns |
+| Philadelphia | [SEPTA elevator list](https://www3.septa.org/api/elevator/index.php) | No licence is stated for this list. The [city's open data site](https://opendataphilly.org/datasets/septa-elevator-outages/) lists it as public | No field for it |
+| Chicago | [CTA customer alerts](https://www.transitchicago.com/developers/alerts/) | [CTA developer terms](https://www.transitchicago.com/developers/terms/): only to help riders, no branding | An end field, empty. Sometimes a day inside the long message |
+| Toronto | [TTC GTFS-realtime alerts](https://open.toronto.ca/dataset/ttc-gtfs-realtime-gtfs-rt/) | Open Government Licence, Toronto | Sometimes a day inside the message |
+| London | [TfL lift disruptions](https://api.tfl.gov.uk/Disruptions/Lifts/v2) | [TfL transport data terms](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service): three credit lines, shown on the page | A season for planned work, nothing for faults |
+| France | [SNCF lift and escalator status](https://ressources.data.sncf.com/explore/dataset/etat-fonctionnement-elevatique-gare/), [station names](https://ressources.data.sncf.com/explore/dataset/gares-de-voyageurs/) | Open Database Licence. `jobs/french_stations.json` and the French rows of `cities.json` are offered under the same licence | No field for it, in either of SNCF's two formats |
+| Vienna | [Wiener Linien](https://www.wienerlinien.at/open-data) | CC BY | Sometimes a day or a year in the message |
+| Cologne | [KVB lift faults](https://www.offenedaten-koeln.de/dataset/aufzuege-kvb-koeln) | Datenlizenz Deutschland Zero 2.0. Asks not to be read more than about every 15 minutes | An info field, empty |
+
+Left out on purpose: Stockholm and Seattle (their terms expect a registered account), Washington and Deutsche Bahn (a key), BART (a robot check), Paris metro (access refused), brokenlifts.org and Los Angeles (no answer).
+
+**"Riders are not told when"** means no day, time, season or year in the feed's fields or in the message text. We first counted Chicago as 0 of 5, then found two days written inside long messages, so every reader now searches the text too. A sign at the station may say more than the feed does.
+
+**The counts are a minimum.** They hold what each operator listed at that moment, planned work included. A lift can be broken and not listed. France also marks 80 or so lifts as "unknown"; we do not count those.
+
+### Boston's history
+
+- Source: [MBTA LAMP alerts file](https://performancedata.mbta.com/), every service alert since 2019, described there as "publicly available for any and all to use".
+- 13,960 lift closures. Left out: 379 announced ahead, 95 never closed, 21 with no start, 17 that name no lift or several, 1 that ends before it starts. The rest join into 12,612 outages on 240 lifts: a new alert for the same lift within 30 minutes is the same outage.
+- Riders were given an end time when the alert was made for 65 of 2,230 outages in 2026 (3%), and for 371 of the 379 closures announced ahead. We searched the text of the 2,531 alerts made in 2026 as well: only a handful name a return day.
+- "Back" is when staff closed the alert, which can be later than the real return. Outages over 2 weeks exist and are kept.
+- The rule (within 1.5 hours of the same time of day, over the last 365 days) was chosen on 2024 and 2025. 2026 was used once, as the test: 2,228 outages that ended, 18,027 simulated riders, 72,108 forecasts.
+- A second test covers lifts already out for 12 hours to 14 days: for "back within a day" we said 27% on average and it happened 26% of the time. Beyond 14 days we have no test, so the app gives no odds.
+
+### How many people
+
+- 1.3 billion people, 1 in 6, have a significant disability: [WHO fact sheet](https://www.who.int/news-room/fact-sheets/detail/disability-and-health).
+- At least 80 million people need a wheelchair: [WHO wheelchair provision guidelines](https://www.ncbi.nlm.nih.gov/books/NBK600090/).
