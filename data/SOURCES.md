@@ -105,6 +105,13 @@ Left out on purpose: Stockholm and Seattle (their terms expect a registered acco
 - "Back" is when staff closed the alert, which can be later than the real return. Outages over 2 weeks exist and are kept.
 - The rule (within 1.5 hours of the same time of day, over the last 365 days) was chosen on 2024 and 2025. 2026 was used once, as the test: 2,228 outages that ended, 18,027 simulated riders, 72,108 forecasts.
 - A second test covers lifts already out for 12 hours to 14 days: for "back within a day" we said 27% on average and it happened 26% of the time. Beyond 14 days we have no test, so the app gives no odds.
+- **Ways round.** 2,419 closures were listed during 2026, planned work included. The message named another lift for 1,820 of them. For 124 (7%), a lift that way round needs was listed as out at the same moment, 454 hours in all. Each version of a message counts only while riders could see it. "Take 702 or 703" fails only while both are out. Overlaps under 15 minutes are left out, because an alert can be closed late.
+- **Lifts that break most.** Sudden outages per lift in 2026, with [lift names from the MBTA](https://api-v3.mbta.com/docs/swagger/index.html). One in ten lifts caused 32% of them. South Station's lift 901 went out 68 times.
+- **Live marks.** The cities job saves the first odds of each outage and marks them 24 hours later, never sooner, because quick repairs would be marked first and flatter us. A return counts from the first check without the lift, up to 15 minutes late, which is strict on us. If we miss checks for over 45 minutes, the forecasts we were following are dropped and counted as lost.
+
+### The card for station staff
+
+The French and German sentences are our own translation. Ask a native speaker to read them before relying on them.
 
 ### How many people
 
