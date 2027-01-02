@@ -143,6 +143,7 @@ One Lambda (`jobs/world.py`) reads eight public lists every 15 minutes, writes `
 - **Most feeds fail, or the job does, for an hour:** the `CitiesErrorsAlarm` goes off.
 - **A city gets odds by itself** after 50 finished outages in our recording. They are labelled as early and untested. Test them the way `scripts/build_cities.py` tests Boston before saying more.
 - **`cities/recording.json` cannot be rebuilt.** Versions from the last 7 days are kept in the bucket. Do not delete it to "reset" a city; remove that city's key instead.
+- **Our odds are marked live.** The first odds of each outage wait in `forecasts` in the recording and are added to `score` a day later. If the job stops for over 45 minutes, the waiting ones are dropped and counted in `lost`. Nothing to repair: new ones start with the next outage.
 - **Refresh Boston's year** about once a month: run `scripts/build_cities.py --download`, then the same script with no options, run the tests, commit, and redeploy the stack and the site.
 
 ## Roll back the site
@@ -178,6 +179,7 @@ While it is paused, the main answer still works: it reads only static files. Onl
 | A page crashes | "This page broke", and what to do at the station. Other pages still work | `e2e/hardening.spec.ts` crash; broken feed row |
 | The map file is missing | The forecast list still gives every answer | `e2e/forecast.spec.ts` lost map |
 | One city's feed stops or sends a web page | Its last good list with its age, and no odds after an hour. Never "all lifts working" | `tests/test_world.py` failing feed; `tests/test_cities.py` unreadable answer; `e2e/cities.spec.ts` old list |
+| The way round needs a lift that is out too | A warning above it that names the lift | `app/src/lib/cities.test.ts` the way round; `e2e/cities.spec.ts` the way round |
 | The list of other cities is missing | The tested evidence stays, and the home page has no gap | `e2e/cities.spec.ts` no list |
 | Code tries to contact another site | The browser refuses | `e2e/hardening.spec.ts` only talk to us |
 
