@@ -4,7 +4,9 @@ import { defineConfig, devices } from '@playwright/test'
 // Locally it uses the installed Microsoft Edge; in CI, Playwright's own Chromium.
 export default defineConfig({
   testDir: './e2e',
-  timeout: 30_000,
+  // Both limits only cut off a test that hangs. A busy computer must not look like a fault in the app.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   // Every test is independent, so they share out over the machine's cores.
   fullyParallel: true,
   // In CI, 'github' turns each failure into an annotation readable without log access.

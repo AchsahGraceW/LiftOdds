@@ -60,17 +60,16 @@ test('no serious accessibility issues on the card for station staff', async ({ p
   expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([])
 })
 
-test('no serious accessibility issues in dark mode', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' })
-  for (const path of ['/', '/lift/EL144', '/trip/153/180-240', '/scorecard', '/station/98', '/stations', '/forecast', '/cities', '/cities/boston']) {
+for (const path of ['/', '/lift/EL144', '/trip/153/180-240', '/scorecard', '/station/98', '/stations', '/forecast', '/cities', '/cities/boston']) {
+  test(`no serious accessibility issues in dark mode: ${path}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto(path)
-    await page.reload()
     await expect(page.locator('h1')).toBeVisible()
     await page.waitForLoadState('networkidle')
     const { violations } = await new AxeBuilder({ page }).analyze()
-    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${path} ${v.id}: ${v.nodes[0].html}`)).toEqual([])
-  }
-})
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([])
+  })
+}
 
 test('nothing is cut off at 200% zoom', async ({ page }) => {
   await page.route('**/data/live.json', (r) => r.fulfill({ json: live }))
