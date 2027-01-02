@@ -13,6 +13,9 @@ The test is like real life: for each outage, the odds know only the 365 days bef
 lifts that were still out counted as still out. Riders turn up every 30 minutes, first 12 hours.
 A second test asks about lifts out for longer, every 12 hours up to 14 days.
 
+It also counts two things nobody publishes: which lifts break most, and how often the way round that
+riders were given needed a lift that was itself out (ways_round()).
+
 Writes jobs/boston_year.json and jobs/french_stations.json (packaged with the cities job) and
 app/public/data/boston.json (the results, for the app). --snapshot runs the cities job once, without
 AWS, and writes app/public/data/cities.json: shown, with its age, when the live file cannot be reached.
@@ -22,6 +25,7 @@ import bisect
 import collections
 import json
 import pathlib
+import re
 import statistics
 import sys
 import urllib.request
@@ -31,18 +35,21 @@ from zoneinfo import ZoneInfo
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "jobs"))
+import cities  # noqa: E402
 import world  # noqa: E402
 
 LAMP = "https://performancedata.mbta.com/lamp/tableau/alerts/LAMP_RT_ALERTS.parquet"
 STATIONS = ("https://ressources.data.sncf.com/api/explore/v2.1/catalog/datasets/gares-de-voyageurs/exports/json"
             "?select=id%2Cnom")
+FACILITIES = "https://api-v3.mbta.com/facilities?filter%5Btype%5D=ELEVATOR&fields%5Bfacility%5D=long_name"
 RAW = ROOT / "data" / "raw" / "boston" / "lift_closures.parquet"
 TZ = "America/New_York"
 NY = ZoneInfo(TZ)
 YEAR = 365 * 86400
 WORKERS = 6
 COLUMNS = ["id", "effect_detail", "created_timestamp", "last_modified_timestamp", "closed_timestamp",
-           "active_period.start_timestamp", "active_period.end_timestamp", "informed_entity.facility_id"]
+           "active_period.start_timestamp", "active_period.end_timestamp", "informed_entity.facility_id",
+           "description_text.translation.text"]
 
 
 def download():
@@ -57,11 +64,11 @@ def download():
 
     def part(k):
         f = pq.ParquetFile(fsspec.filesystem("http", skip_instance_cache=True).open(LAMP, block_size=2**19))
-        tables = [f.read_row_group(g, columns=COLUMNS) for g in range(k, groups, 8)]
+        tables = [f.read_row_group(g, columns=COLUMNS) for g in range(k, groups, 12)]
         return [t.filter(pc.equal(t["effect_detail"], "ELEVATOR_CLOSURE")) for t in tables]
 
-    with ThreadPoolExecutor(8) as ex:
-        t = pa.concat_tables([x for p in ex.map(part, range(8)) for x in p])
+    with ThreadPoolExecutor(12) as ex:
+        t = pa.concat_tables([x for p in ex.map(part, range(12)) for x in p])
     RAW.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(t, RAW)
     print(t.num_rows, "rows saved")
@@ -114,12 +121,91 @@ def load():
 
     alerts = collections.defaultdict(list)
     t = pq.read_table(RAW)
-    names = ["id", "created_timestamp", "last_modified_timestamp", "closed_timestamp", "active_period.start_timestamp",
-             "active_period.end_timestamp", "informed_entity.facility_id"]
-    for i, created, last, closed, start, end, lift in zip(*(t[c].to_pylist() for c in names)):
-        alerts[i].append({"created": created, "last": last, "closed": closed, "start": start, "end": end, "lift": lift})
+    names = [c for c in COLUMNS if c != "effect_detail"]
+    for i, created, last, closed, start, end, lift, text in zip(*(t[c].to_pylist() for c in names)):
+        alerts[i].append({"created": created, "last": last, "closed": closed, "start": start, "end": end, "lift": lift, "text": text})
     now = max(x for rows in alerts.values() for r in rows for x in (r["last"], r["closed"]) if x)
-    return *clean(alerts, now), now
+    return alerts, now
+
+
+def one_lift(alerts):
+    """Alerts about exactly one lift, by lift."""
+    by = collections.defaultdict(dict)
+    for i, rows in alerts.items():
+        lifts = {r["lift"] for r in rows if r["lift"]}
+        if len(lifts) == 1:
+            by[lifts.pop()][i] = rows
+    return by
+
+
+def join(spans):
+    """Overlapping [start, end] spans as one list without overlaps."""
+    out = []
+    for a, z in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], z)
+        else:
+            out.append([a, z])
+    return out
+
+
+def both(a, b):
+    """The time two lists of spans share."""
+    return [[max(p[0], q[0]), min(p[1], q[1])] for p in a for q in b if min(p[1], q[1]) > max(p[0], q[0])]
+
+
+def ways_round(alerts, now, lo, hi, at_least=900):
+    """How often the way round in an alert needed a lift that was listed as out at that same moment.
+    Each version of the message counts only while it was the one riders saw. "Take 702 or 703" fails
+    only while both are out. Overlaps under 15 minutes are left out: an alert can be closed late."""
+    shown, out = [], collections.defaultdict(list)
+    for lift, group in one_lift(alerts).items():
+        for rows in group.values():
+            rows = sorted(rows, key=lambda r: r["last"])
+            closed = max((r["closed"] for r in rows if r["closed"]), default=None)
+            if closed is None and rows[-1]["last"] < now - 7 * 86400:
+                continue
+            times = sorted({r["last"] for r in rows})
+            spans = []
+            for k, t in enumerate(times):
+                version = [r for r in rows if r["last"] == t]
+                begin, until = rows[0]["created"] if k == 0 else t, times[k + 1] if k + 1 < len(times) else closed or now
+                live = [[max(r["start"], begin), min(r["end"] or until, until)] for r in version if r["start"]]
+                live = join(x for x in live if x[1] > x[0])
+                out[lift] += live
+                text = cities.boston_way(next((r["text"] for r in version if r["text"]), None))
+                spans += [(both(live, [[lo, hi]]), need) for need in cities.lifts_named(text, lift) or [None]]
+            shown.append(spans)
+    out = {k: join(v) for k, v in out.items()}
+    named, failed, hours = 0, 0, 0
+    for spans in shown:
+        named += any(live and need for live, need in spans)
+        lost = []
+        for live, need in spans:
+            for lift in need or []:
+                live = both(live, out.get(lift, []))
+            lost += live if need else []
+        lost = [x for x in join(lost) if x[1] - x[0] >= at_least]
+        failed += bool(lost)
+        hours += sum(z - a for a, z in lost) / 3600
+    return {"closures": sum(any(live for live, _ in spans) for spans in shown), "needed_another_lift": named, "that_lift_was_out": failed,
+            "hours": round(hours)}
+
+
+def records(alerts, now, lo, hi):
+    """Each lift's sudden outages between two moments: [how many, minutes until half were back]."""
+    got = {}
+    for lift, group in one_lift(alerts).items():
+        mine = [o for o in clean(group, now)[0] if lo <= o[0] < hi]
+        if mine:
+            got[lift] = [len(mine), round(statistics.median((e - s) / 60 for s, e, _, _ in mine))]
+    return dict(sorted(got.items(), key=lambda kv: -kv[1][0]))
+
+
+def lift_names():
+    with urllib.request.urlopen(FACILITIES, timeout=60) as r:
+        found = {f["id"]: re.match(r"(.+?) Elevator \d+ \((.+)\)$", f["attributes"]["long_name"]) for f in json.load(r)["data"]}
+    return {k: (m[1], m[2]) for k, m in found.items() if m}
 
 
 def hour(t):
@@ -200,14 +286,18 @@ def main():
     ap.add_argument("--tune", action="store_true")
     ap.add_argument("--snapshot", action="store_true")
     args = ap.parse_args()
-    dump = lambda path, data: path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+    dump = lambda path, data: path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     if args.snapshot:
         state = {}
-        dump(ROOT / "app/public/data/cities.json", world.run(state, world.fetch, datetime.now(timezone.utc), world.load_packaged()))
+        copy = world.run(state, world.fetch, datetime.now(timezone.utc), world.load_packaged())
+        for c in copy["cities"]:
+            c.pop("score", None)  # these forecasts are not kept, so the copy must not say they are
+        dump(ROOT / "app/public/data/cities.json", copy)
         return print({k: v.get("error", "ok") for k, v in state.items()})
     if args.download:
         return download()
-    outages, report, now = load()
+    alerts, now = load()
+    outages, report = clean(alerts, now)
     print(json.dumps(report))
     if args.tune:
         for near in (0.75, 1.5, 3, 12):
@@ -222,14 +312,19 @@ def main():
     for s, e, done, _ in recent:
         if done:
             parts[int(hour(s)) // 3 * 3].append((e - s) / 60)
+    lifts, names = records(alerts, now, jan1(2026), jan1(2027)), lift_names()
     result = {
         "cleaning": report, "data_to": day(now),
         "years": {y: summary(outages, jan1(y), jan1(y + 1)) for y in range(2019, 2027)},
         "by_hour": [{"from": h, "n": len(v), "half_back_min": round(statistics.median(v))} for h, v in sorted(parts.items())],
         "test_2026": test(outages, 2026),
+        "ways_2026": ways_round(alerts, now, jan1(2026), jan1(2027)),
+        "lifts_2026": lifts,
+        "most_2026": [{"lift": i, "station": names[i][0], "where": names[i][1], "times": lifts[i][0]} for i in list(lifts)[:10] if i in names],
+        "top_tenth_share": round(sum(n for n, _ in list(lifts.values())[:len(names) // 10]) / sum(n for n, _ in lifts.values()), 3),
     }
     dump(ROOT / "app/public/data/boston.json", result)
-    print(json.dumps({k: v for k, v in result.items() if k != "cleaning"}, indent=1))
+    print(json.dumps({k: v for k, v in result.items() if k not in ("cleaning", "lifts_2026")}, indent=1))
     with urllib.request.urlopen(STATIONS, timeout=60) as r:
         names = {s["id"]: s["nom"] for s in json.load(r) if s["id"]}
     dump(ROOT / "jobs/french_stations.json", names)
