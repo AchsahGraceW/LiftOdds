@@ -89,7 +89,7 @@ Built for the AWS Amplify Your Ideas Competition. Category: `#daily-life-enhance
 | 9 | Real users | Kit ready in `docs/user-research/` (who to ask, message, questions, session and consent templates). Outreach is a person-to-person task for Afreen; no sessions yet |
 | 10 | Testing and hardening | Done: 121 Python tests, 119 unit tests, 64 browser tests (every "break it" row, offline, crash, security policy, axe with no serious issues, 200% zoom, first load under 200 KB), uptime workflow, runbook. The recorder's 48-hour hands-off run started on 2 January 2027 |
 | + | Other cities | Done: eight readers, a job that records and learns, Boston tested on all of 2026, pages for every city. The job has run on AWS every 15 minutes since 2 January 2027 |
-| + | Ways round, live marks, weakest lifts, staff card in French and German | Built and tested. The marks start with the next `sam deploy`, and the pages go live with the next production deploy |
+| + | Ways round, live marks, weakest lifts, staff card in French and German | Done and live since 2 January 2027. Boston's first 9 forecasts were saved that day; each is marked a day later on [its page](https://lift-odds.amplify.app/cities/boston) |
 | 11 | Submission | Article, video script and checklist in `docs/submission/`. `[[FILL]]` marks what still needs the video, the bill or a real rider |
 
 ## Layout
