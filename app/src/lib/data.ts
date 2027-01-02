@@ -213,6 +213,24 @@ export interface CityOutage {
   about?: string
   planned?: boolean
   odds?: { n: number; back: number[]; half: number | null } | null
+  /** The step-free way round the operator suggests, in its own words. */
+  way?: string
+  /** The lifts that way round needs: [["904"], ["998", "999"]] is "904, and then 998 or 999". */
+  via?: string[][]
+}
+
+/** Our first odds for each outage, saved before its ending was known and marked a day later. */
+export interface CityScore {
+  outages: number
+  waiting: number
+  /** Forecasts we could not mark, because our recorder was not watching. */
+  lost: number
+  /** Added up over all marked outages, one number for each horizon. */
+  said: number[]
+  happened: number[]
+  sure: { said: number; right: number }
+  /** `lasted` is in minutes from the forecast, or null when the lift was still out a day later. */
+  latest: { lift: string; station: string; at: string; back: number[]; lasted: number | null }[]
 }
 
 export interface City {
@@ -228,6 +246,7 @@ export interface City {
   recorded: number
   began?: string
   basis: 'history' | 'recording' | null
+  score?: CityScore
 }
 
 export interface CitiesFile {
@@ -253,6 +272,12 @@ export interface BostonFile {
     out_over_12h: { within_min: number; n: number; said: number; happened: number }[]
     sure: { said: number; right: number }
   }
+  /** How often the way round that riders were given needed a lift that was out as well. */
+  ways_2026: { closures: number; needed_another_lift: number; that_lift_was_out: number; hours: number }
+  /** Each lift's sudden outages in 2026: how many, and the minutes until half of them were back. */
+  lifts_2026: Record<string, [number, number]>
+  most_2026: { lift: string; station: string; where: string; times: number }[]
+  top_tenth_share: number
 }
 
 export const loadCities = () => getJson<CitiesFile>('cities.json', { remote: true, cacheKey: 'cities' })

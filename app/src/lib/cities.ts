@@ -48,6 +48,33 @@ export function isPast(promised: string, tz: string, now: Date): boolean {
   return promised < new Intl.DateTimeFormat('en-CA', { timeZone: tz, dateStyle: 'short' }).format(now)
 }
 
+/** Does the operator's way round work right now? It can need a lift that is on the same list of broken ones. */
+export interface WayCheck {
+  state: 'clear' | 'some' | 'broken'
+  /** Every lift the way round names, and those of them that are out. */
+  lifts: string[]
+  out: string[]
+  /** With 'some': the lifts that can be used in place of the broken ones. */
+  instead: string[]
+}
+
+export function checkWay(via: string[][] | undefined, outages: CityOutage[]): WayCheck | null {
+  if (!via?.length) return null
+  const isOut = (id: string) => outages.some((o) => o.lift === id)
+  const lifts = [...new Set(via.flat())]
+  const out = lifts.filter(isOut)
+  const broken = via.filter((need) => need.every(isOut))
+  return {
+    state: broken.length ? 'broken' : out.length ? 'some' : 'clear',
+    lifts,
+    out: broken.length ? [...new Set(broken.flat())] : out,
+    instead: [...new Set(via.filter((need) => need.some(isOut)).flat())].filter((id) => !isOut(id)),
+  }
+}
+
+/** "904", "904 and 903", "904, 903 and 907". */
+export const list = (ids: string[], join = 'and') => (ids.length < 2 ? ids.join('') : `${ids.slice(0, -1).join(', ')} ${join} ${ids.at(-1)}`)
+
 const WITHIN: Record<number, string> = { 60: '1 hour', 180: '3 hours', 360: '6 hours', 1440: '1 day' }
 export const within = (min: number) => WITHIN[min] ?? `${min} minutes`
 /** Judged on the whole percent the rider sees, so a "90%" is never coloured as an 89%. */
@@ -64,5 +91,11 @@ export function answerFor(odds: NonNullable<CityOutage['odds']>, horizons: numbe
   }
   return last > 1 - RELY_AT ? 'More likely than not, still out this time tomorrow' : 'Probably still out this time tomorrow'
 }
+
+/** The same for the narrow boxes: "under 1%" does not fit in one on a phone. */
+export const shortPercent = (c: number) => percent(c).replace('under ', '<').replace('over ', '>')
+
+/** Newest first: a lift that just broke is the one a rider is standing in front of. */
+export const newestFirst = (a: CityOutage, b: CityOutage) => (b.since ?? b.seen ?? '').localeCompare(a.since ?? a.seen ?? '') || a.station.localeCompare(b.station)
 
 export const percent = (c: number) => (c < 0.01 ? 'under 1%' : c > 0.99 ? 'over 99%' : `${Math.round(c * 100)}%`)

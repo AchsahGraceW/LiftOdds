@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { answerFor, bandOf, everywhere, isOld, isPast, percent, returnDay, tally, toldWhen } from './cities'
+import { answerFor, bandOf, checkWay, everywhere, isOld, isPast, list, newestFirst, percent, returnDay, shortPercent, tally, toldWhen } from './cities'
 import type { BostonFile, CitiesFile, City, LiveFile } from './data'
 
 const now = new Date('2027-01-08T17:00:00Z')
@@ -42,6 +42,30 @@ describe('the answer', () => {
   test('words, colour and number agree at the edge', () => {
     expect([percent(0.898), bandOf(0.898), say([0, 0, 0, 0.898])]).toEqual(['90%', 'rely', 'Probably back within 1 day'])
     expect([percent(0.003), percent(0.999)]).toEqual(['under 1%', 'over 99%'])
+    expect([shortPercent(0.003), shortPercent(0.5), shortPercent(0.999)]).toEqual(['<1%', '50%', '>99%'])
+  })
+})
+
+describe('the way round', () => {
+  const out = (...ids: string[]) => ids.map((lift) => ({ lift, station: 's' }))
+
+  test('is fine while every lift it needs is off the broken list', () => {
+    expect(checkWay([['904'], ['903']], out('905'))).toEqual({ state: 'clear', lifts: ['904', '903'], out: [], instead: [] })
+    expect(checkWay([], out('905'))).toBeNull()
+    expect(checkWay(undefined, out('905'))).toBeNull()
+  })
+
+  test('is broken when one needed lift is out, and names only that one', () => {
+    expect(checkWay([['904'], ['903'], ['701', '702']], out('903', '701'))).toMatchObject({ state: 'broken', out: ['903'] })
+  })
+
+  test('"702 or 703" still works while one of them does', () => {
+    expect(checkWay([['701', '702', '703']], out('701'))).toMatchObject({ state: 'some', out: ['701'], instead: ['702', '703'] })
+    expect(checkWay([['702', '703']], out('702', '703'))).toMatchObject({ state: 'broken', out: ['702', '703'] })
+  })
+
+  test('lists lifts in plain words', () => {
+    expect([list(['904']), list(['904', '903']), list(['701', '702', '703'], 'or')]).toEqual(['904', '904 and 903', '701, 702 or 703'])
   })
 })
 
@@ -59,6 +83,11 @@ test('New York joins from its own feed, and the counts add up', () => {
   expect(everywhere(null, null, 398)).toEqual([])
 })
 
+test('the lift that broke last comes first', () => {
+  const o = (lift: string, since?: string, seen?: string) => ({ lift, station: lift, since, seen })
+  expect([o('a', '2026-10-01T00:00:00Z'), o('b'), o('c', undefined, '2027-01-02T00:00:00Z'), o('d', '2027-01-03T00:00:00Z')].sort(newestFirst).map((x) => x.lift)).toEqual(['d', 'c', 'a', 'b'])
+})
+
 test('a list is old after an hour', () => {
   expect(isOld(city({}), new Date(now.getTime() + 59 * 60_000))).toBe(false)
   expect(isOld(city({}), new Date(now.getTime() + 61 * 60_000))).toBe(true)
@@ -69,7 +98,12 @@ test('the bundled copies hold what the page says', () => {
   const cities = read<CitiesFile>('cities')
   expect(cities.cities.map((c) => c.id).sort()).toEqual(['boston', 'chicago', 'cologne', 'france', 'london', 'philadelphia', 'toronto', 'vienna'])
   expect(cities.horizons).toEqual(H)
-  const t = read<BostonFile>('boston').test_2026
+  const boston = read<BostonFile>('boston')
+  expect(boston.ways_2026.that_lift_was_out).toBeLessThan(boston.ways_2026.needed_another_lift)
+  expect(boston.ways_2026.closures).toBeGreaterThanOrEqual(boston.years['2026'].outages) // planned work is in there too
+  expect(boston.most_2026).toHaveLength(10)
+  expect(boston.most_2026.every((l) => boston.lifts_2026[l.lift][0] === l.times)).toBe(true)
+  const t = boston.test_2026
   expect(Math.max(...t.calibration.map((c) => Math.abs(c.said - c.happened)))).toBeLessThan(0.06)
   expect(t.calibration.reduce((a, c) => a + c.n, 0)).toBe(t.checks)
   expect(t.answered).toBe(t.riders)
