@@ -1,4 +1,4 @@
-"""Forecasts made before the result, and their scores (build plan Phase 8).
+"""Forecasts that use only what was known when the lift broke, and their scores (build plan Phase 8).
 
 When an outage first appears, we save the chance it is back within 1, 3 and 6 hours and by the
 promised time, using only outages that finished BEFORE that moment. When the result is known,

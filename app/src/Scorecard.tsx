@@ -18,9 +18,9 @@ export function Scorecard() {
       <Evidence />
       <h2>Live forecasts since December 2026</h2>
       <p>
-        When a lift goes out, we save our chance it is back within 1, 3 and 6 hours and by the promised time, before we know
-        the answer. Each forecast is written once and never changed. Then we check what happened, including when we were
-        wrong.
+        For every lift that goes out, we work out the chance it is back within 1, 3 and 6 hours and by the promised time,
+        using only what was known at the moment it broke. A job saves new forecasts every 3 hours and never changes a saved
+        one. Then we check what happened, including when we were wrong.
       </p>
       {card === 'missing' || card.n === 0 ? (
         <section className="card">
