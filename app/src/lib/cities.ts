@@ -6,6 +6,11 @@ import { RELY_AT, type Band } from './verdict'
 /** The cities are checked every 15 minutes. After four missed checks we stop giving odds. */
 export const CITY_STALE_MIN = 60
 
+/** Who to call when someone is trapped. A number that does not work there is worse than none, so every city has its own. */
+export const EMERGENCY: Record<string, string | undefined> = {
+  boston: '911', philadelphia: '911', chicago: '911', toronto: '911', london: '999', france: '112', vienna: '112', cologne: '112',
+}
+
 /** What the operator tells riders about the return: a day or time, a rough period, or nothing. */
 export type Told = 'time' | 'rough' | 'none'
 export const toldWhen = (o: CityOutage): Told => (o.promised ? 'time' : o.about ? 'rough' : 'none')

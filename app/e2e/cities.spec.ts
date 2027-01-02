@@ -165,6 +165,13 @@ test('no list: the page says so, keeps the tested evidence, and home stays whole
   await expect(page.getByText('It is not only New York')).toHaveCount(0)
 })
 
+test('the emergency number belongs to the city on the page', async ({ page }) => {
+  for (const [path, tells] of [['/', 'call 911.'], ['/cities/boston', 'call 911.'], ['/cities/london', 'call 999.'], ['/cities/vienna', 'call 112.'], ['/cities', 'call 911 in the United States and Canada, 112 in Europe.']]) {
+    await page.goto(path)
+    await expect(page.locator('footer')).toContainText(tells)
+  }
+})
+
 test('an address for a city we do not have', async ({ page }) => {
   await page.goto('/cities/atlantis')
   await expect(page.getByRole('heading', { name: 'No list for this city' })).toBeVisible()

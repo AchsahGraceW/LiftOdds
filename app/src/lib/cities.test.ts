@@ -1,12 +1,21 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { answerFor, bandOf, checkWay, everywhere, isOld, isPast, list, newestFirst, percent, returnDay, shortPercent, tally, toldWhen } from './cities'
+import { EMERGENCY, answerFor, bandOf, checkWay, everywhere, isOld, isPast, list, newestFirst, percent, returnDay, shortPercent, tally, toldWhen } from './cities'
 import type { BostonFile, CitiesFile, City, LiveFile } from './data'
 
 const now = new Date('2027-01-08T17:00:00Z')
 const city = (x: Partial<City>): City => ({ id: 'x', name: 'X', country: 'Y', tz: 'America/Chicago', checked_at: now.toISOString(), ok: true, lifts: null, outages: [], recorded: 0, basis: null, ...x })
 const H = [60, 180, 360, 1440]
 const say = (back: number[], half: number | null = 300) => answerFor({ n: 50, back, half }, H, now, 'America/New_York')
+
+test('every city has an emergency number, and 911 is given only where it works', () => {
+  const file = JSON.parse(readFileSync('public/data/cities.json', 'utf8')) as CitiesFile
+  expect(file.cities).toHaveLength(8)
+  for (const c of file.cities) {
+    const right = { 'United States': '911', Canada: '911', 'United Kingdom': '999' }[c.country] ?? '112'
+    expect(`${c.name} ${EMERGENCY[c.id]}`).toBe(`${c.name} ${right}`)
+  }
+})
 
 describe('what riders are told', () => {
   test('a day beats a rough period, and no words at all count as nothing', () => {

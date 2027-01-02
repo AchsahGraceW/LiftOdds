@@ -4,6 +4,7 @@ import {
   type LiftRow, type LiveFile, type LiveOutage, type OddsFile, type StationsFile,
   levelLabel, liftLabel, loadAlternatives, loadBaseline, loadLive, loadOdds, loadStations, saveCache, loadCache,
 } from './lib/data'
+import { EMERGENCY } from './lib/cities'
 import { STALE_AFTER_MIN } from './lib/decide'
 import { type Row, type Source, knownAt, startOf } from './lib/model'
 import { focusPage, go, listen } from './lib/nav'
@@ -107,6 +108,9 @@ export default function App() {
     if (document.title !== title) document.title = title
   })
 
+  // Every page is about New York, except the pages of the other cities.
+  const call = view.name === 'city' ? EMERGENCY[view.id] : view.name === 'cities' ? undefined : '911'
+
   return (
     <div className="shell">
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); focusPage() }}>Skip to the page</a>
@@ -156,7 +160,7 @@ export default function App() {
         <p>Not affiliated with the MTA. Lift data obtained from MTA servers and sent to you from ours, so it may not be real time.</p>
         <p>No location, account or tracking data is collected.</p>
         <p>
-          Someone trapped in a lift: use the lift's emergency button or call <a href="tel:911">911</a>.
+          Someone trapped in a lift: use the lift's emergency button or call {call ? <a href={`tel:${call}`}>{call}</a> : <><a href="tel:911">911</a> in the United States and Canada, <a href="tel:112">112</a> in Europe</>}.
         </p>
       </footer>
     </div>
