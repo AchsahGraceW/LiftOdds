@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
+  // Every test is independent, so they share out over the machine's cores.
+  fullyParallel: true,
   // In CI, 'github' turns each failure into an annotation readable without log access.
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   retries: process.env.CI ? 1 : 0,
