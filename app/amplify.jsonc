@@ -1,5 +1,23 @@
 {
   "name": "lift-odds",
+
+  // Without this block `aws amplifygen3 create` and `deploy` stop before they upload anything.
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+
+  // Postgres for the outage history and the forecast record. An empty block is enough to add it.
+  // Amplify reads the SQL from the migrations/ folder next to this file, and nowhere else.
+  "backend": {},
+
   // Pages like /lift/EL144 exist only in the browser. Without this, opening or refreshing one is a 404.
-  "spa_fallback": "/index.html"
+  // `aws amplifygen3 local init` drops this key without a warning: put it back if you run that.
+  "spa_fallback": "/index.html",
+
+  "env": {
+    "production": {},
+    "preview": {}
+  }
 }
