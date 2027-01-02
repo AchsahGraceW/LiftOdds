@@ -124,6 +124,20 @@ const SHAPES = {
       fill="currentColor" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"
     />
   ),
+  forecast: (
+    <>
+      <path {...line} d="M8 46h48M14 46a18 18 0 0 1 36 0" />
+      <path {...line} d="M32 6v8M8 22l6 5M56 22l-6 5" />
+      <path {...line} d="M18 57h28" />
+      <circle cx="32" cy="46" r="6" fill="currentColor" />
+    </>
+  ),
+  talk: (
+    <>
+      <path d="M12 8h40a7 7 0 0 1 7 7v24a7 7 0 0 1-7 7H32L18 58V46h-6a7 7 0 0 1-7-7V15a7 7 0 0 1 7-7z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M17 21h30M17 33h19" stroke="var(--icon-hole)" strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
   map: <path {...line} d="M6 16l17-7 18 7 17-7v39l-17 7-18-7-17 7zM23 9v39M41 16v39" />,
   share: <path {...line} d="M32 40V8M20 19L32 7l12 12M14 32v22h36V32" />,
   station: (
