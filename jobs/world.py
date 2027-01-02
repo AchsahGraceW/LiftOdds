@@ -13,6 +13,9 @@ may be the only answer a rider has. They need no promise, only two things:
 Boston starts with a year of its operator's own public history (jobs/boston_year.json, tested in
 scripts/build_cities.py). Every other city starts from nothing and gets odds by itself once we have
 recorded OWN_MIN finished outages there. Until then we say we do not know.
+
+Odds can only be trusted if they are checked. So the first odds we give for each outage are saved at
+once, before anyone knows the ending, and marked a day later (mark()).
 """
 import json
 import os
@@ -33,6 +36,7 @@ TESTED_UP_TO = 14 * 1440  # minutes out. We have not tested the odds on lifts ou
 ALL_WEIGHT = 10        # pull towards outages at every time of day, worth this many outages
 OWN_MIN = 50           # finished outages a city needs before we give odds from our own recording
 GAP = timedelta(minutes=45)  # a longer silence means we did not see what happened
+LATEST = 8             # marked forecasts shown one by one
 
 HERE = pathlib.Path(__file__).parent
 
@@ -72,6 +76,10 @@ def follow(city, outages, now):
     city.setdefault("began", text(now))
     last_check = when(city["checked_at"]) if city.get("checked_at") else None
     watching = last_check is not None and now - last_check <= GAP
+    forecasts = city.setdefault("forecasts", [])
+    if not watching:  # anything could have happened meanwhile, so these forecasts cannot be marked fairly
+        city["forecasts"] = [f for f in forecasts if "lasted" in f]
+        city["lost"] = city.get("lost", 0) + len(forecasts) - len(city["forecasts"])
     seen, still_open = {o["lift"]: o for o in outages}, city.setdefault("open", {})
     for lift, o in seen.items():
         e = still_open.get(lift)
@@ -88,16 +96,44 @@ def follow(city, outages, now):
         certain = when(e["missed"]) - when(e["last"]) <= GAP
         if e["seen_start"] and not e["planned"]:
             city.setdefault("done", []).append([e["start"], e["missed"] if certain else e["last"], int(certain)])
+        for f in city["forecasts"]:
+            if f["lift"] == lift and "lasted" not in f:
+                f["lasted"] = minutes(f["at"], e["missed"])
         del still_open[lift]
     city["checked_at"] = text(now)
     return city
 
 
+def minutes(a, b):
+    return round((when(b) - when(a)).total_seconds() / 60)
+
+
+def mark(city, now):
+    """Mark every forecast that is a day old, whether the lift came back or not. Marking the quick
+    repairs first would make us look better than we are."""
+    waiting, score = [], city.setdefault("score", {"outages": 0, "said": [0] * len(HORIZONS), "happened": [0] * len(HORIZONS),
+                                                   "sure": {"said": 0, "right": 0}, "latest": []})
+    for f in city["forecasts"]:
+        missing = city["open"].get(f["lift"], {}).get("missed")  # gone from one check: the next one decides
+        if now - when(f["at"]) < timedelta(minutes=HORIZONS[-1]) or ("lasted" not in f and missing):
+            waiting.append(f)
+            continue
+        came = [int(f.get("lasted", HORIZONS[-1] + 1) <= h) for h in HORIZONS]
+        score["outages"] += 1
+        for k, (p, y) in enumerate(zip(f["back"], came)):
+            score["said"][k] = round(score["said"][k] + p, 3)
+            score["happened"][k] += y
+            if p >= 0.9:
+                score["sure"]["said"] += 1
+                score["sure"]["right"] += y
+        score["latest"] = [{**f, "lasted": f["lasted"] if came[-1] else None}, *score["latest"]][:LATEST]
+    city["forecasts"] = waiting
+
+
 def rows_of(city, tz, now):
     """What we recorded, as the rows odds() learns from. Lifts still out count as "still out so far"."""
-    mins = lambda a, b: round((when(b) - when(a)).total_seconds() / 60)
-    done = [(s, mins(s, e), ended) for s, e, ended in city.get("done", [])]
-    going = [(e["start"], mins(e["start"], text(now)), 0) for e in city.get("open", {}).values() if e["seen_start"] and not e["planned"]]
+    done = [(s, minutes(s, e), ended) for s, e, ended in city.get("done", [])]
+    going = [(e["start"], minutes(e["start"], text(now)), 0) for e in city.get("open", {}).values() if e["seen_start"] and not e["planned"]]
     return [[local_hour(when(s), tz), m, ended] for s, m, ended in sorted(done + going)]
 
 
@@ -114,9 +150,13 @@ def publish(city, outages, tz, history, now):
         if rows and not o["planned"] and (o["since"] or e["seen_start"]):
             start = when(o["since"] or e["start"])
             item["odds"] = odds(rows, local_hour(start, tz), (now - start).total_seconds() / 60)
+            if item["odds"] and "asked" not in e:  # only the first odds count, so we cannot improve them later
+                e["asked"] = text(now)
+                city["forecasts"].append({"lift": o["lift"], "station": o["station"], "at": e["asked"], "back": item["odds"]["back"]})
         shown.append(item)
-    return {"outages": sorted(shown, key=lambda o: (o["station"], o["lift"])), "recorded": finished, "began": city["began"],
-            "basis": "history" if history else "recording" if rows else None}
+    result = {"outages": sorted(shown, key=lambda o: (o["station"], o["lift"])), "recorded": finished, "began": city["began"],
+              "basis": "history" if history else "recording" if rows else None}
+    return {**result, "score": {**city["score"], "waiting": len(city["forecasts"]), "lost": city.get("lost", 0)}} if rows else result
 
 
 def run(state, fetcher, now, histories):
@@ -136,6 +176,7 @@ def run(state, fetcher, now, histories):
             continue
         outages, lifts = answer
         follow(city, outages, now)
+        mark(city, now)
         city.pop("error", None)
         city["shown"] = {"id": cid, "name": name, "country": country, "tz": tz, "checked_at": text(now), "lifts": lifts,
                          **publish(city, outages, tz, histories.get(cid), now)}

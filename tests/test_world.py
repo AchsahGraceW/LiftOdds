@@ -125,6 +125,48 @@ class Round(unittest.TestCase):
         self.assertEqual([("odds" in o) for o in got["one"]["outages"]], [False, False, True])
         self.assertEqual(got["one"]["outages"][0]["seen"], world.text(T0))  # "out since at least"
 
+    HOUR = {"one": [[12, 60, 1]] * 60}
+
+    def day(self, *steps):
+        """One city for a little over a day. steps: check number -> what is out from then on."""
+        state, out, steps = {}, [], dict(steps)
+        for n in range(99):
+            out = steps.get(n, out)
+            if out is not None:
+                got = self.go(state, n, {"one": out, "two": []}, self.HOUR)
+        return got["one"], state["one"]
+
+    def test_odds_are_saved_before_the_ending_and_marked_only_after_a_day(self):
+        got, _ = self.day((0, []), (2, [lift()]), (7, []))
+        self.assertEqual((got["score"]["outages"], got["score"]["waiting"]), (1, 0))
+        first = got["score"]["latest"][0]
+        self.assertEqual((first["at"], first["lasted"]), (world.text(at(2)), 75))  # back at the first check without it
+        self.assertEqual(got["score"]["happened"], [0, 1, 1, 1])  # 75 minutes: not within the hour
+        state = {}
+        for n, out in enumerate([[], [lift()], [], [], []]):
+            early = self.go(state, n, {"one": out, "two": []}, self.HOUR)["one"]["score"]
+        self.assertEqual((early["outages"], early["waiting"]), (0, 1))  # already back, but not marked yet
+
+    def test_a_lift_still_out_a_day_later_counts_against_us(self):
+        score = self.day((0, []), (1, [lift()]))[0]["score"]
+        self.assertEqual((score["outages"], score["happened"], score["latest"][0]["lasted"]), (1, [0, 0, 0, 0], None))
+        self.assertEqual(score["sure"], {"said": 4, "right": 0})
+
+    def test_only_the_first_odds_of_an_outage_are_marked(self):
+        _, city = self.day((0, []), (1, [lift()]), (40, []), (60, [lift()]))
+        self.assertEqual((city["score"]["outages"], len(city["forecasts"])), (1, 1))  # the second outage is still waiting
+
+    def test_forecasts_are_dropped_when_we_stopped_watching(self):
+        got, _ = self.day((0, []), (1, [lift()]), (3, None), (10, [lift()]))
+        self.assertEqual((got["score"]["outages"], got["score"]["lost"], got["score"]["waiting"]), (0, 1, 0))
+
+    def test_a_recording_from_before_scoring_still_works(self):
+        state = {}
+        self.go(state, 0, {"one": [lift()], "two": []}, self.HOUR)
+        del state["one"]["forecasts"], state["one"]["score"], state["two"]["score"]
+        self.assertEqual(self.go(state, 1, {"one": [lift()], "two": []}, self.HOUR)["one"]["score"]["outages"], 0)
+        self.assertNotIn("score", self.go(state, 2, {"one": [], "two": []})["two"])  # no odds, nothing to mark
+
 
 if __name__ == "__main__":
     unittest.main()
