@@ -1,0 +1,50 @@
+[
+ {
+  "gareid": "3a8d2e95-4378-4d72-ba9b-0e082dfb8916",
+  "id": "919871b6-fc89-4e93-822c-5284be0c3fa9",
+  "libelle": "Ascenseur - Voie A côté Sète et Rue Alexandre David-Néel / Hall & Services",
+  "etat_de_fonctionnement": "KO"
+ },
+ {
+  "gareid": "450bae4e-6001-46f0-88b9-280d660ddf89",
+  "id": "e30e62c8-f1a6-487c-a910-2ad642c92208",
+  "libelle": "Ascenseur - Voie 1/3 coté BV direction St Malo",
+  "etat_de_fonctionnement": "KO"
+ },
+ {
+  "gareid": "a6433423-9738-42fd-a125-321b28d78e8a",
+  "id": "6c0fb667-ff75-405d-a397-a9d2089a5d32",
+  "libelle": "Esc mec - 962 - Accès RER D - Quai 2/4",
+  "etat_de_fonctionnement": "KO"
+ },
+ {
+  "gareid": "a6433423-9738-42fd-a125-321b28d78e8a",
+  "id": "23710447-d8a2-47ef-87bd-8eb5fd6ef81d",
+  "libelle": "Esc mec - E 80 / Plate-forme voies M - N",
+  "etat_de_fonctionnement": "KO"
+ },
+ {
+  "gareid": "1fdc955f-9f7b-45bd-a462-5971e8704416",
+  "id": "fb148fd7-4266-4527-a355-115b44180718",
+  "libelle": "ASC.PMR 2012 H.Salon",
+  "etat_de_fonctionnement": "OK"
+ },
+ {
+  "gareid": "aafe5e7d-56d2-440a-b0b4-da9a458dc8ec",
+  "id": "dabd722e-ac44-4863-b37e-936a9517b036",
+  "libelle": "ASC.PMR 5215 Quai 2 Voie 2<>Hall BV",
+  "etat_de_fonctionnement": "OK"
+ },
+ {
+  "gareid": "69232ffb-7755-4cb8-99b4-78bfd13d8d9a",
+  "id": "ad96e6ec-58ec-41d2-8c77-280cbb198dfe",
+  "libelle": "ST JORY Gare - Ascenseur - Voie 1 (côté ville) / Passerelle",
+  "etat_de_fonctionnement": "OK"
+ },
+ {
+  "gareid": "69232ffb-7755-4cb8-99b4-78bfd13d8d9a",
+  "id": "cce30cad-1909-4efa-97c4-7a87c8c308d5",
+  "libelle": "ST JORY Gare - Ascenseur - Voie 2 / Passerelle",
+  "etat_de_fonctionnement": "OK"
+ }
+]

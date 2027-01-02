@@ -1,0 +1,64 @@
+{
+ "meta": {
+  "elevators_out": 7,
+  "updated": "2027-01-02 13:40:17"
+ },
+ "results": [
+  {
+   "line": "Broad Street Subway / Broad Ridge Spur",
+   "station": "Olney Transit Center",
+   "elevator": "Southbound Platform",
+   "message": "No access to/from southbound platform ",
+   "message_html": "<ul><li>No access to/from southbound platform</li></ul> ",
+   "alternate_url": "https://www5.septa.org/about/accessibility/alternative-transportation/bsl-alternate/"
+  },
+  {
+   "line": "Market Frankford Line",
+   "station": "Frankford Transit Center",
+   "elevator": "Historic Bridge Street Terminal",
+   "message": "Use Bridge Street for access to/from station",
+   "message_html": "<ul><li>Use Bridge Street for access to/from station</li></ul>",
+   "alternate_url": "https://www5.septa.org/about/accessibility/alternative-transportation/mfl-alternate/"
+  },
+  {
+   "line": "Market Frankford Line",
+   "station": "Tioga",
+   "elevator": "Westbound",
+   "message": "No access to/from station",
+   "message_html": "<ul><li>No access to/from station</li></ul>",
+   "alternate_url": "https://www5.septa.org/about/accessibility/alternative-transportation/mfl-alternate/"
+  },
+  {
+   "line": "Market Frankford Line",
+   "station": "York-Dauphin",
+   "elevator": "Eastbound",
+   "message": "No access to/from eastbound platform",
+   "message_html": "<ul><li>No access to/from eastbound platform</li></ul>",
+   "alternate_url": "https://www5.septa.org/about/accessibility/alternative-transportation/mfl-alternate/"
+  },
+  {
+   "line": "Market Frankford Line",
+   "station": "8th-Market",
+   "elevator": "Eastbound (City of Philadelphia)",
+   "message": "No access to/from station",
+   "message_html": "<ul><li>No access to/from station</li></ul>",
+   "alternate_url": "https://www5.septa.org/about/accessibility/alternative-transportation/mfl-alternate/"
+  },
+  {
+   "line": "Market Frankford Line",
+   "station": "Millbourne",
+   "elevator": "Eastbound",
+   "message": "No access to/from station",
+   "message_html": "<ul><li>No access to/from station</li></ul>",
+   "alternate_url": "https://www5.septa.org/about/accessibility/alternative-transportation/mfl-alternate/"
+  },
+  {
+   "line": "Broad Street Subway / Broad Ridge Spur",
+   "station": "Race-Vine",
+   "elevator": "Southbound",
+   "message": "No access to/from southbound platform",
+   "message_html": "<ul><li>No access to/from southbound platform</li></ul>",
+   "alternate_url": "https://www5.septa.org/about/accessibility/alternative-transportation/bsl-alternate/"
+  }
+ ]
+}

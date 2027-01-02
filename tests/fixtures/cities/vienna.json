@@ -1,0 +1,224 @@
+{
+ "data": {
+  "trafficInfos": [
+   {
+    "refTrafficInfoCategoryId": 1,
+    "alertCauseId": 255,
+    "alertCause": "undefined alert cause",
+    "reasonId": 0,
+    "reasonName": "undefined",
+    "name": "ftazS_212",
+    "parentName": "ftazS_212",
+    "title": "Bahnhof Meidling",
+    "description": "U6 Mittelbahnsteig - Zwischengeschoss Zugang ÖBB Bahnsteig",
+    "elevatorId": "PH 02",
+    "attributes": {
+     "ausBis": "18.01.2027 00:45",
+     "reason": "An der Instandsetzung wird bereits gearbeitet.",
+     "relatedLines": [
+      "U6"
+     ],
+     "station": "Bahnhof Meidling",
+     "ausVon": "17.01.2027 20:45",
+     "location": "U6 Mittelbahnsteig - Zwischengeschoss Zugang ÖBB Bahnsteig",
+     "towards": "U6 beide Richtungen",
+     "relatedStops": [],
+     "status": "außer Betrieb"
+    },
+    "time": {
+     "start": "2027-01-17T20:45:00.000+0100",
+     "end": "2027-01-18T00:45:00.000+0100"
+    },
+    "relatedLines": [
+     "U6"
+    ]
+   },
+   {
+    "refTrafficInfoCategoryId": 1,
+    "alertCauseId": 255,
+    "alertCause": "undefined alert cause",
+    "reasonId": 0,
+    "reasonName": "undefined",
+    "name": "ftazS_566",
+    "parentName": "ftazS_566",
+    "title": "Pilgramgasse",
+    "description": "Fahrtrichtung U4 Heiligenstadt. - Ausgang Ramperstorffergasse",
+    "elevatorId": "PG 01",
+    "attributes": {
+     "reason": "Aufzugsanlage ist wegen Bauarbeiten bis 2030 außer Betrieb!",
+     "relatedLines": [
+      "U4"
+     ],
+     "station": "Pilgramgasse",
+     "location": "Fahrtrichtung U4 Heiligenstadt. - Ausgang Ramperstorffergasse",
+     "towards": "U4 Heiligenstadt",
+     "relatedStops": [
+      4417
+     ],
+     "status": "außer Betrieb"
+    },
+    "relatedLines": [
+     "U4"
+    ],
+    "relatedStops": [
+     4417
+    ]
+   },
+   {
+    "refTrafficInfoCategoryId": 1,
+    "alertCauseId": 255,
+    "alertCause": "undefined alert cause",
+    "reasonId": 0,
+    "reasonName": "undefined",
+    "name": "ftazS_575",
+    "parentName": "ftazS_575",
+    "title": "Schönbrunn",
+    "description": "U4 Bahnsteig Richtung Richtung Hütteldorf - Ausgang Schloß Schönbrunn",
+    "elevatorId": "SB 02",
+    "attributes": {
+     "ausBis": "22.01.2027 05:15",
+     "reason": "Der Aufzug ist vorübergehend außer Betrieb. Die erforderlichen Maßnahmen wurden eingeleitet, Voraussichtlich bis 11.01.2027 außer Betrieb!",
+     "relatedLines": [
+      "U4"
+     ],
+     "station": "Schönbrunn",
+     "ausVon": "22.01.2027 01:15",
+     "location": "U4 Bahnsteig Richtung Richtung Hütteldorf - Ausgang Schloß Schönbrunn",
+     "towards": "U4 Hütteldorf",
+     "relatedStops": [
+      4426
+     ],
+     "status": "außer Betrieb"
+    },
+    "time": {
+     "start": "2027-01-22T01:15:00.000+0100",
+     "end": "2027-01-22T05:15:00.000+0100"
+    },
+    "relatedLines": [
+     "U4"
+    ],
+    "relatedStops": [
+     4426
+    ]
+   },
+   {
+    "refTrafficInfoCategoryId": 1,
+    "alertCauseId": 255,
+    "alertCause": "undefined alert cause",
+    "reasonId": 0,
+    "reasonName": "undefined",
+    "name": "ftazS_627",
+    "parentName": "ftazS_627",
+    "title": "Rathaus",
+    "description": "U2 Bahnsteig Richtung Seestadt - Ausgang Rathaus",
+    "elevatorId": "RH 02",
+    "attributes": {
+     "reason": "Aufzugsanlage ist wegen Bauarbeiten bis 2030 außer Betrieb!",
+     "relatedLines": [
+      "U2"
+     ],
+     "station": "Rathaus",
+     "location": "U2 Bahnsteig Richtung Seestadt - Ausgang Rathaus",
+     "towards": "U2 Seestadt",
+     "relatedStops": [
+      4210
+     ],
+     "status": "außer Betrieb"
+    },
+    "relatedLines": [
+     "U2"
+    ],
+    "relatedStops": [
+     4210
+    ]
+   },
+   {
+    "refTrafficInfoCategoryId": 1,
+    "alertCauseId": 255,
+    "alertCause": "undefined alert cause",
+    "reasonId": 0,
+    "reasonName": "undefined",
+    "name": "ftazS_766",
+    "parentName": "ftazS_766",
+    "title": "Simmering",
+    "description": "Zwischengeschoss - Ausgang Strachegasse",
+    "elevatorId": "SA 04",
+    "attributes": {
+     "reason": "Der Aufzug ist vorübergehend außer Betrieb. Die erforderlichen Maßnahmen wurden eingeleitet, Voraussichtlich bis 11.01.2027 außer Betrieb!",
+     "relatedLines": [
+      "U3"
+     ],
+     "station": "Simmering",
+     "location": "Zwischengeschoss - Ausgang Strachegasse",
+     "towards": "U3 beide Richtungen",
+     "relatedStops": [
+      4937,
+      4938
+     ],
+     "status": "außer Betrieb"
+    },
+    "relatedLines": [
+     "U3"
+    ],
+    "relatedStops": [
+     4937,
+     4938
+    ]
+   },
+   {
+    "refTrafficInfoCategoryId": 1,
+    "alertCauseId": 255,
+    "alertCause": "undefined alert cause",
+    "reasonId": 0,
+    "reasonName": "undefined",
+    "name": "ftazS_1303911",
+    "parentName": "ftazS_1303911",
+    "title": "Schottentor",
+    "description": "Passage - Ausgang Universitätsring",
+    "elevatorId": "SO SOP A01",
+    "attributes": {
+     "reason": "Störung bekannt.\nAnlage befindet sich in einer öffentlichen Passage und wird durch die MA34 betreut.",
+     "relatedLines": [
+      "U2"
+     ],
+     "station": "Schottentor",
+     "location": "Passage - Ausgang Universitätsring",
+     "towards": "U2 beide Richtungen",
+     "relatedStops": [
+      4203,
+      4212
+     ],
+     "status": "außer Betrieb"
+    },
+    "relatedLines": [
+     "U2"
+    ],
+    "relatedStops": [
+     4203,
+     4212
+    ]
+   }
+  ],
+  "trafficInfoCategories": [
+   {
+    "id": 1,
+    "refTrafficInfoCategoryGroupId": 1,
+    "name": "aufzugsinfo",
+    "trafficInfoNameList": "ftazS_212, ftazS_566, ftazS_575, ftazS_627, ftazS_766, ftazS_1303911",
+    "title": "Aufzugsstörungen"
+   }
+  ],
+  "trafficInfoCategoryGroups": [
+   {
+    "id": 1,
+    "name": "betriebsinformationechtzeit",
+    "title": "Betriebsinformation (Echtzeit)"
+   }
+  ]
+ },
+ "message": {
+  "value": "OK",
+  "messageCode": 1,
+  "serverTime": "2027-01-02T14:40:18.000+0100"
+ }
+}

@@ -1,0 +1,147 @@
+{
+ "CTAAlerts": {
+  "Alert": [
+   {
+    "AlertId": "119156",
+    "Headline": "Elevator at Berwyn Temporarily Out-of-Service",
+    "ShortDescription": "The elevator at Berwyn (Red Line) is temporarily out-of-service, due to maintenance.",
+    "FullDescription": {
+     "#cdata-section": "<p>The elevator at Berwyn (Red Line) is temporarily out-of-service, due to maintenance.</p>\r\n\r\n<p>The elevator is currently estimated to return to service on Friday January 08th, 2027. (Note: date subject to change).</p>\r\n\r\n<p>Our crews are working to assess the repair time for this elevator&mdash;this alert will be updated with additional information if/when we can estimate its return to service.</p>\r\n\r\n<p>Crews are working to return this elevator to service as quickly as possible.</p>\r\n\r\n<p><a href=\"http://www.transitchicago.com/elevatorescalatorupgrades/\" style=\"background-color: rgb(255, 255, 255);\">Learn more about the work we do to maintain, repair and upgrade elevators.</a></p>\r\n"
+    },
+    "SeverityScore": "5",
+    "SeverityColor": "000000",
+    "SeverityCSS": "special-note",
+    "Impact": "Elevator Status",
+    "EventStart": "2026-12-18T17:03:00",
+    "EventEnd": null,
+    "TBD": "1",
+    "MajorAlert": "0",
+    "AlertURL": {
+     "#cdata-section": "http://www.transitchicago.com/travel_information/alert_detail.aspx?AlertId=119156"
+    },
+    "ImpactedService": {
+     "Service": [
+      {
+       "ServiceType": "T",
+       "ServiceTypeDescription": "Train Station",
+       "ServiceName": "Berwyn",
+       "ServiceId": "40340",
+       "ServiceBackColor": "c60c30",
+       "ServiceTextColor": "ffffff",
+       "ServiceURL": {
+        "#cdata-section": "http://www.transitchicago.com/travel_information/station.aspx?StopId=27"
+       }
+      },
+      {
+       "ServiceType": "R",
+       "ServiceTypeDescription": "Train Route",
+       "ServiceName": "Red Line",
+       "ServiceId": "Red",
+       "ServiceBackColor": "c60c30",
+       "ServiceTextColor": "ffffff",
+       "ServiceURL": {
+        "#cdata-section": "http://www.transitchicago.com/redline/"
+       }
+      }
+     ]
+    },
+    "ttim": "0",
+    "GUID": "4f870edf-9ae9-4321-93d7-91f8fe3a8668"
+   },
+   {
+    "AlertId": "119258",
+    "Headline": "Elevator at 18th Temporarily Out-of-Service",
+    "ShortDescription": "The Loop-bound platform elevator at the 18th (Pink Line) is temporarily out-of-service.",
+    "FullDescription": {
+     "#cdata-section": "<p>The Loop-bound platform elevator at the 18th (Pink Line) is temporarily out-of-service.</p>\r\n\r\n<p>Our crews are working to assess the repair time for this elevator&mdash;this alert will be updated with additional information if/when we can estimate its return to service.</p>\r\n\r\n<p>Crews are working to return this elevator to service as quickly as possible.</p>\r\n\r\n<p><a href=\"http://www.transitchicago.com/elevatorescalatorupgrades/\">Learn more about the work we do to maintain, repair and upgrade elevators.</a></p>\r\n"
+    },
+    "SeverityScore": "5",
+    "SeverityColor": "000000",
+    "SeverityCSS": "special-note",
+    "Impact": "Elevator Status",
+    "EventStart": "2026-12-27T15:49:00",
+    "EventEnd": null,
+    "TBD": "1",
+    "MajorAlert": "0",
+    "AlertURL": {
+     "#cdata-section": "http://www.transitchicago.com/travel_information/alert_detail.aspx?AlertId=119258"
+    },
+    "ImpactedService": {
+     "Service": [
+      {
+       "ServiceType": "T",
+       "ServiceTypeDescription": "Train Station",
+       "ServiceName": "18th",
+       "ServiceId": "40830",
+       "ServiceBackColor": "e27ea6",
+       "ServiceTextColor": "ffffff",
+       "ServiceURL": {
+        "#cdata-section": "http://www.transitchicago.com/travel_information/station.aspx?StopId=1"
+       }
+      },
+      {
+       "ServiceType": "R",
+       "ServiceTypeDescription": "Train Route",
+       "ServiceName": "Pink Line",
+       "ServiceId": "Pink",
+       "ServiceBackColor": "e27ea6",
+       "ServiceTextColor": "ffffff",
+       "ServiceURL": {
+        "#cdata-section": "http://www.transitchicago.com/pinkline/"
+       }
+      }
+     ]
+    },
+    "ttim": "0",
+    "GUID": "a8bf4b35-24e2-48da-ae27-1f6afe082450"
+   },
+   {
+    "AlertId": "109706",
+    "Headline": "Temporary Reroute",
+    "ShortDescription": "NB #146 and #148 buses will operate via State, Wacker Drive, and East Wacker Place, then resume their normal route on Michigan.\r\n",
+    "FullDescription": {
+     "#cdata-section": "<p><strong>How does this affect my trip?<br />\r\nNorthbound #146 Inner Lake Shore/Michigan Express&nbsp;</strong>and <strong>#148 Clarendon/Michigan Express&nbsp;</strong>buses will operate via State, Wacker Drive, and East Wacker Place, then resume their normal route on Michigan.</p>\r\n\r\n<p><strong>Southbound #146 </strong>and <strong>#148 </strong>buses are not affected.</p>\r\n\r\n<p>Allow extra travel time.</p>\r\n\r\n<p><strong>Why is service being changed?</strong><br />\r\nBuses are rerouted due to construction at State/Lake.</p>\r\n"
+    },
+    "SeverityScore": "37",
+    "SeverityColor": "06c",
+    "SeverityCSS": "planned",
+    "Impact": "Planned Reroute",
+    "EventStart": "2025-08-20T09:00:00",
+    "EventEnd": null,
+    "TBD": "1",
+    "MajorAlert": "0",
+    "AlertURL": {
+     "#cdata-section": "http://www.transitchicago.com/travel_information/alert_detail.aspx?AlertId=109706"
+    },
+    "ImpactedService": {
+     "Service": [
+      {
+       "ServiceType": "B",
+       "ServiceTypeDescription": "Bus Route",
+       "ServiceName": "Inner Lake Shore/Michigan Express",
+       "ServiceId": "146",
+       "ServiceBackColor": "b71234",
+       "ServiceTextColor": "ffffff",
+       "ServiceURL": {
+        "#cdata-section": "http://www.transitchicago.com/bus/146/"
+       }
+      },
+      {
+       "ServiceType": "B",
+       "ServiceTypeDescription": "Bus Route",
+       "ServiceName": "Clarendon/Michigan Express",
+       "ServiceId": "148",
+       "ServiceBackColor": "ffffff",
+       "ServiceTextColor": "b71234",
+       "ServiceURL": {
+        "#cdata-section": "http://www.transitchicago.com/bus/148/"
+       }
+      }
+     ]
+    },
+    "ttim": "0",
+    "GUID": "879347fe-0bf3-40a6-9b31-2501615f0a25"
+   }
+  ]
+ }
+}

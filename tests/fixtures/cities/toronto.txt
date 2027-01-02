@@ -1,0 +1,53 @@
+header {
+  gtfs_realtime_version: "2.0"
+  incrementality: FULL_DATASET
+  timestamp: 1798897217
+}
+entity {
+  id: "83497"
+  alert {
+    active_period {
+      start: 1798895911
+    }
+    informed_entity {
+      stop_id: "16202"
+    }
+    informed_entity {
+      stop_id: "16203"
+    }
+    effect: ACCESSIBILITY_ISSUE
+    header_text {
+      translation {
+        text:     "Keelesdale: Escalator 1 out of service between platform and concourse due to an investigation."
+        language: "en"
+      }
+    }
+  }
+}
+entity {
+  id: "83453"
+  alert {
+    active_period {
+      start: 1798808708
+    }
+    informed_entity {
+      stop_id: "16069"
+    }
+    informed_entity {
+      stop_id: "13832"
+    }
+    informed_entity {
+      stop_id: "13831"
+    }
+    informed_entity {
+      stop_id: "16070"
+    }
+    effect: ACCESSIBILITY_ISSUE
+    header_text {
+      translation {
+        text:     "Cedarvale: Elevator ELV02-B out of service between Line 5 platform, Line 1 northbound platform/east concourse, and upper concourse while we perform maintenance."
+        language: "en"
+      }
+    }
+  }
+}
