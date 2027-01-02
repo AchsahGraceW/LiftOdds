@@ -7,6 +7,7 @@ Times are New York local time with no zone written.
 """
 import json
 from datetime import datetime
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
@@ -26,6 +27,7 @@ class FeedError(Exception):
         self.kind = kind
 
 
+@lru_cache(maxsize=20000)  # the same few times come back every minute for weeks
 def parse_time(s):
     """MTA local time string -> aware datetime in New York time, or None."""
     if not s:

@@ -49,8 +49,9 @@ def main():
     s3, stop = FolderS3(folder), time.time() + hours * 3600
     print(f"recording to {folder} for up to {hours:g} hours", flush=True)
     good = failed = 0
+    last = {}
     while time.time() < stop:
-        beat = recorder.run(s3, "local", now=datetime.now(timezone.utc), fetcher=fetch)
+        beat = recorder.run(s3, "local", now=datetime.now(timezone.utc), fetcher=fetch, last=last)
         good, failed = good + beat["ok"], failed + (not beat["ok"])
         if not beat["ok"] or good % 60 == 1:
             print(beat["at"], "ok" if beat["ok"] else beat.get("error"), f"good={good} failed={failed}", flush=True)

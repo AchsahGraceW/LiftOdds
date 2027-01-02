@@ -41,6 +41,18 @@ class RecorderTests(unittest.TestCase):
             self.assertTrue(item["lift"].startswith("EL"))  # escalators and non-step-free dropped
         self.assertTrue(json.loads(s3.objects["public/status.json"])["ok"])
 
+    def test_unchanged_feed_is_stored_once_but_every_check_leaves_a_beat(self):
+        s3, last = FakeS3(), {}
+        later = datetime(2027, 1, 10, 14, 1, 30, tzinfo=timezone.utc)
+        first = recorder.run(s3, "b", now=NOW, fetcher=ok_fetch, last=last)
+        second = recorder.run(s3, "b", now=later, fetcher=ok_fetch, last=last)
+        self.assertEqual(second["key"], first["key"])
+        self.assertEqual(sum(k.startswith("raw/") for k in s3.objects), 1)
+        self.assertEqual(sum(k.startswith("beats/") for k in s3.objects), 2)
+        self.assertEqual(json.loads(s3.objects["public/live.json"])["checked_at"], "2027-01-10T14:01:30Z")
+        recorder.run(s3, "b", now=later, fetcher=lambda: (200, SAMPLE + b" "), last=last)
+        self.assertEqual(sum(k.startswith("raw/") for k in s3.objects), 2)  # any change is saved
+
     def test_empty_feed_is_a_failure_not_all_lifts_working(self):
         s3 = FakeS3()
         beat = recorder.run(s3, "b", now=NOW, fetcher=lambda: (200, b"[]"))
@@ -71,7 +83,7 @@ class RecorderTests(unittest.TestCase):
 
     def test_handler_raises_on_failure_so_alarm_fires(self):
         orig = recorder.run
-        recorder.run = lambda s3, bucket, fetcher=None: {"ok": False, "error": "EMPTY"}
+        recorder.run = lambda s3, bucket, fetcher=None, last=None: {"ok": False, "error": "EMPTY"}
         try:
             import types
             sys.modules["boto3"] = types.SimpleNamespace(client=lambda name: None)

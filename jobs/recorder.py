@@ -1,8 +1,8 @@
 """Recorder Lambda: save the full MTA outage feed once a minute.
 
 Writes, per run:
-  raw/YYYY/MM/DD/<stamp>.json.gz   every body received (even unparseable), never edited
-  beats/YYYY/MM/DD/<stamp>.json    one heartbeat per run, ok or not
+  raw/YYYY/MM/DD/<stamp>.json.gz   every different body received (even unparseable), never edited
+  beats/YYYY/MM/DD/<stamp>.json    one heartbeat per run, ok or not, naming the raw file it saw
   public/live.json                 current step-free lift outages (only after a good check)
   public/status.json               last run result, so the app can tell "feed failing"
 
@@ -57,7 +57,10 @@ def build_live(rows, checked_at):
     }
 
 
-def run(s3, bucket, now=None, fetcher=fetch):
+def run(s3, bucket, now=None, fetcher=fetch, last=None):
+    """One check. `last` remembers the previous body between runs: the feed is usually unchanged, and
+    its heartbeat then names the file already saved, so we do not pay to store the same bytes again."""
+    last = {} if last is None else last
     now = now or datetime.now(timezone.utc)
     stamp = now.strftime("%Y-%m-%dT%H-%M-%SZ")
     day = now.strftime("%Y/%m/%d")
@@ -70,10 +73,12 @@ def run(s3, bucket, now=None, fetcher=fetch):
         beat["http"] = status
         beat["bytes"] = len(raw)
         beat["sha256"] = hashlib.sha256(raw).hexdigest()
-        key = f"raw/{day}/{stamp}.json.gz"
-        s3.put_object(Bucket=bucket, Key=key, Body=gzip.compress(raw),
-                      ContentType="application/json", ContentEncoding="gzip")
-        beat["key"] = key
+        if last.get("sha256") != beat["sha256"]:
+            key = f"raw/{day}/{stamp}.json.gz"
+            s3.put_object(Bucket=bucket, Key=key, Body=gzip.compress(raw),
+                          ContentType="application/json", ContentEncoding="gzip")
+            last.update(sha256=beat["sha256"], key=key)
+        beat["key"] = last["key"]
         rows = decode(raw)
         beat.update(ok=True, rows=len(rows))
         live = build_live(rows, now)
@@ -92,11 +97,14 @@ def run(s3, bucket, now=None, fetcher=fetch):
     return beat
 
 
+_LAST = {}  # lives as long as this copy of the Lambda does; a new copy just saves the body once more
+
+
 def handler(event, context):
     import boto3  # available in the Lambda runtime
 
     url = os.environ.get("FEED_URL", FEED_URL)  # override only to test the alarm
-    beat = run(boto3.client("s3"), os.environ["BUCKET"], fetcher=lambda: fetch(url))
+    beat = run(boto3.client("s3"), os.environ["BUCKET"], fetcher=lambda: fetch(url), last=_LAST)
     if not beat["ok"]:
         raise RuntimeError(beat.get("error", "check failed"))  # makes the Errors alarm fire
     return beat
