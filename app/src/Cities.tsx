@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bars, Calibration } from './Evidence'
 import { Icon } from './Icons'
-import { CITY_STALE_MIN, type Told, answerFor, bandOf, everywhere, isOld, isPast, percent, returnDay, tally, toldWhen, within } from './lib/cities'
-import { type BostonFile, type CitiesFile, type City, type CityOutage, type LiveFile, loadBoston, loadCities } from './lib/data'
+import { CITY_STALE_MIN, type Told, answerFor, bandOf, checkWay, everywhere, isOld, isPast, list, newestFirst, percent, returnDay, shortPercent, tally, toldWhen, within } from './lib/cities'
+import { type BostonFile, type CitiesFile, type City, type CityOutage, type CityScore, type LiveFile, loadBoston, loadCities } from './lib/data'
 import { go } from './lib/nav'
 import { ago, duration } from './lib/time'
+import { StaffDialog, type StaffLang } from './Tools'
 
 const num = (n: number) => n.toLocaleString('en-US')
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 const word = (n: number) => WORDS[n] ?? String(n)
 /** The operators describe their own lifts in their own language. Screen readers need to know which. */
-const SPOKEN: Record<string, string> = { france: 'fr', vienna: 'de', cologne: 'de' }
+const SPOKEN: Record<string, StaffLang> = { france: 'fr', vienna: 'de', cologne: 'de' }
 
 function useCities() {
   const [file, setFile] = useState<CitiesFile | null | 'missing'>(null)
@@ -21,6 +22,14 @@ function useCities() {
     return () => clearInterval(t)
   }, [])
   return file
+}
+
+function useBoston(wanted = true) {
+  const [boston, setBoston] = useState<BostonFile | null>(null)
+  useEffect(() => {
+    if (wanted) loadBoston().then(setBoston, () => setBoston(null))
+  }, [wanted])
+  return boston
 }
 
 const KEY: Record<Told, string> = { none: 'Riders are not told when', rough: 'Only a season or a year', time: 'A day or time is given' }
@@ -74,10 +83,7 @@ const Key = () => (
 
 export function CitiesScreen({ live, lifts, now }: { live: LiveFile | null; lifts: number; now: Date }) {
   const file = useCities()
-  const [boston, setBoston] = useState<BostonFile | null>(null)
-  useEffect(() => {
-    loadBoston().then(setBoston, () => setBoston(null))
-  }, [])
+  const boston = useBoston()
   const all = useMemo(() => everywhere(file === 'missing' ? null : file, live, lifts), [file, live, lifts])
   const t = tally(all)
   if (file === null) return <><h1>Broken lifts in every city we can check</h1><p role="status">Loading the cities…</p></>
@@ -165,6 +171,15 @@ function Boston({ data }: { data: BostonFile }) {
         </p>
         <p><button onClick={() => go('/cities/boston')}>See Boston's lifts now</button></p>
       </section>
+      <section className="card" aria-labelledby="ways">
+        <h2 id="ways">The way round can be broken too</h2>
+        <p>
+          When a lift is out, Boston tells riders another step-free way. In 2026 that way needed another
+          lift {num(data.ways_2026.needed_another_lift)} times. <strong>{num(data.ways_2026.that_lift_was_out)} times, that lift was on the broken list as well.</strong>{' '}
+          That is about once every {word(Math.round(365 / data.ways_2026.that_lift_was_out))} days.
+        </p>
+        <p>So we check every lift the way round needs, and warn you before you set off.</p>
+      </section>
       <section className="card" aria-labelledby="hour">
         <h2 id="hour">The hour it breaks matters most</h2>
         <p>With no time on the sign, the best clue is the clock. A lift that breaks after midnight usually waits for the morning.</p>
@@ -233,7 +248,9 @@ function Credits() {
 
 export function CityScreen({ id, now }: { id: string; now: Date }) {
   const file = useCities()
+  const boston = useBoston(id === 'boston')
   const [q, setQ] = useState('')
+  const [card, setCard] = useState<CityOutage | null>(null)
   const back = <p className="crumb"><a href="/cities">All cities</a></p>
   if (file === null) return <p role="status">Loading the city…</p>
   const city = file === 'missing' ? undefined : file.cities.find((c) => c.id === id)
@@ -242,7 +259,7 @@ export function CityScreen({ id, now }: { id: string; now: Date }) {
   }
   const old = isOld(city, now)
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const shown = city.outages.filter((o) => words.every((w) => `${o.station} ${o.where ?? ''}`.toLowerCase().includes(w)))
+  const shown = city.outages.filter((o) => words.every((w) => `${o.station} ${o.where ?? ''}`.toLowerCase().includes(w))).sort(newestFirst)
   const ownOdds = city.basis === 'recording'
   return (
     <>
@@ -252,7 +269,7 @@ export function CityScreen({ id, now }: { id: string; now: Date }) {
       <p className="lead">{city.outages.length} out{city.lifts ? ` of ${num(city.lifts)}` : ''}. {toldWords(city)}</p>
       <p>
         {city.basis === 'history' ? (
-          <>Our odds come from a year of Boston's own alerts. <a href="/cities">We tested them on all of 2026</a>.</>
+          <>Our odds come from a year of Boston's own alerts. <a href="/cities">We tested them on all of 2026</a>{city.score ? ', and we mark them live below the list' : ''}.</>
         ) : ownOdds ? (
           `These are early odds, from the ${city.recorded} outages we have recorded here ourselves. We have not tested them on this city yet.`
         ) : (
@@ -265,13 +282,93 @@ export function CityScreen({ id, now }: { id: string; now: Date }) {
       )}
       {words.length > 0 && <p role="status" className="hint">{shown.length} of {city.outages.length} lifts match.</p>}
       <ul className="outages">
-        {shown.map((o) => <Outage key={o.lift} o={o} city={city} horizons={file.horizons} now={now} old={old} />)}
+        {shown.map((o) => (
+          <Outage key={o.lift} o={o} city={city} horizons={file.horizons} now={now} old={old} times={boston?.lifts_2026[o.lift]?.[0]} onCard={() => setCard(o)} />
+        ))}
       </ul>
+      {city.score && <Score score={city.score} city={city} horizons={file.horizons} />}
+      {boston && <Weakest data={boston} />}
+      {card && <StaffDialog station={card.station} where={card.where} lang={SPOKEN[city.id]} onClose={() => setCard(null)} />}
     </>
   )
 }
 
-function Outage({ o, city, horizons, now, old }: { o: CityOutage; city: City; horizons: number[]; now: Date; old: boolean }) {
+/** The same rule as New York: our first odds are saved at once and marked later, good or bad. */
+function Score({ score: s, city, horizons }: { score: CityScore; city: City; horizons: number[] }) {
+  const began = city.began && new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: city.tz }).format(new Date(city.began))
+  const share = (sum: number) => `${Math.round((sum / s.outages) * 100)}%`
+  const day = horizons.length - 1
+  return (
+    <section className="card" aria-labelledby="live-score">
+      <h2 id="live-score">Are these odds right? We mark them live</h2>
+      <p>
+        We save the first odds we give for each broken lift, before anyone knows how it ends. One day later we mark them, good or bad.
+        {began && ` We have watched ${city.name} since ${began}.`}
+      </p>
+      {s.outages === 0 ? (
+        <p><strong>{s.waiting} {s.waiting === 1 ? 'forecast is' : 'forecasts are'} saved and waiting.</strong> The first results come one day after we began.</p>
+      ) : (
+        <>
+          <table>
+            <caption>{num(s.outages)} {s.outages === 1 ? 'outage' : 'outages'} marked, {s.waiting} waiting</caption>
+            <thead><tr><th scope="col">Back within</th><th scope="col">We said, on average</th><th scope="col">It happened</th></tr></thead>
+            <tbody>
+              {horizons.map((h, i) => <tr key={h}><th scope="row">{within(h)}</th><td>{share(s.said[i])}</td><td>{share(s.happened[i])}</td></tr>)}
+            </tbody>
+          </table>
+          {s.outages < 30 && <p className="small">{s.outages === 1 ? 'One outage is' : `${s.outages} outages are`} too few to judge yet. Our test on a whole year is on <a href="/cities">the cities page</a>.</p>}
+          <h3>The latest ones</h3>
+          <ul className="plain marked">
+            {s.latest.slice(0, 5).map((f) => (
+              <li key={f.lift + f.at}>
+                <strong>{f.station}:</strong> we gave {percent(f.back[day])} for back within {within(horizons[day])}. {f.lasted === null ? 'It was still out a day later.' : `It was back after ${duration(f.lasted)}.`}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {s.lost > 0 && <p className="small">{s.lost} could not be marked, because we missed some checks.</p>}
+    </section>
+  )
+}
+
+function Weakest({ data }: { data: BostonFile }) {
+  return (
+    <section className="card" aria-labelledby="weakest">
+      <h2 id="weakest">Plan around these lifts</h2>
+      <p>
+        One in ten of Boston's lifts caused {Math.round(data.top_tenth_share * 100)}% of its sudden outages in 2026. If your trip can avoid these, choose the other way.
+      </p>
+      <Bars
+        caption="Times each lift went out without warning in 2026"
+        rows={data.most_2026.map((l) => ({ name: `${l.station}, lift ${l.lift}: ${l.where}`, value: l.times, text: `${l.times}` }))}
+      />
+    </section>
+  )
+}
+
+/** The operator's own way round, and whether the lifts it needs are working. */
+function WayRound({ o, city, old }: { o: CityOutage; city: City; old: boolean }) {
+  const check = old ? null : checkWay(o.via, city.outages)
+  const lifts = (ids: string[], join?: string) => `${ids.length === 1 ? 'lift' : 'lifts'} ${list(ids, join)}`
+  return (
+    <div className="way">
+      {check?.state === 'broken' && (
+        <p className="warn">Do not count on the way round. It needs {lifts(check.out)}, and {check.out.length === 1 ? 'that is' : 'those are'} out too.</p>
+      )}
+      <details>
+        <summary>The operator's step-free way round</summary>
+        <p className="way-text">{o.way}</p>
+      </details>
+      {check?.state === 'clear' && <p className="small">We checked: {lifts(check.lifts)}, which it needs, {check.lifts.length === 1 ? 'is' : 'are'} not on the broken list.</p>}
+      {check?.state === 'some' && <p className="small"><strong>{lifts(check.out).replace('l', 'L')} {check.out.length === 1 ? 'is' : 'are'} out too.</strong> Use {lifts(check.instead, 'or')}.</p>}
+    </div>
+  )
+}
+
+function Outage({ o, city, horizons, now, old, times, onCard }: {
+  o: CityOutage; city: City; horizons: number[]; now: Date; old: boolean; times?: number; onCard: () => void
+}) {
   const checked = new Date(city.checked_at)
   const from = o.since ?? o.seen
   const minutes = from ? (now.getTime() - new Date(from).getTime()) / 60_000 : null
@@ -294,7 +391,7 @@ function Outage({ o, city, horizons, now, old }: { o: CityOutage; city: City; ho
           <p className="big">{answerFor(o.odds, horizons, checked, city.tz)}</p>
           <dl className="hours" aria-label="Chance it is back within">
             {o.odds.back.map((c, i) => (
-              <div key={horizons[i]} className={bandOf(c)}><dt>{within(horizons[i])}</dt><dd>{percent(c)}</dd></div>
+              <div key={horizons[i]} className={bandOf(c)}><dt>{within(horizons[i])}</dt><dd>{shortPercent(c)}</dd></div>
             ))}
           </dl>
           <p className="small">From {o.odds.n} {city.name} lifts that were also out this long, most of which broke at about this one's time of day.</p>
@@ -305,6 +402,9 @@ function Outage({ o, city, horizons, now, old }: { o: CityOutage; city: City; ho
           {o.since ? 'No odds: it has been out longer than the two weeks we tested.' : 'No odds: it was already out when we began watching, so we do not know how long.'}
         </p>
       )}
+      {o.way && <WayRound o={o} city={city} old={old} />}
+      {times !== undefined && times > 1 && <p className="small">This lift went out without warning {times} times in 2026.</p>}
+      <p><button className="with-icon" onClick={onCard}><Icon name="talk" size="s" />Card for station staff<span className="sr-only"> at {o.station}</span></button></p>
     </li>
   )
 }

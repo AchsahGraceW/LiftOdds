@@ -15,6 +15,21 @@ const boston = city({
     { lift: '2', station: 'Natick Center', where: 'Track 2 to street', since: iso(-60 * 24 * 90) },
   ],
 })
+const withWay = city({
+  id: 'boston', name: 'Boston', basis: 'history',
+  score: {
+    outages: 12, waiting: 3, lost: 1, said: [3.1, 6, 8.2, 10.9], happened: [3, 7, 8, 11], sure: { said: 9, right: 9 },
+    latest: [
+      { lift: '8', station: 'Alewife', at: iso(-3000), back: [0.2, 0.5, 0.7, 0.9], lasted: 130 },
+      { lift: '9', station: 'Maverick', at: iso(-4000), back: [0.2, 0.5, 0.7, 0.88], lasted: null },
+    ],
+  },
+  outages: [
+    { lift: '905', station: 'Haymarket', where: 'Underpass', since: iso(-120), way: 'To exit: Use Elevator 904.\nTo board: Use Elevator 903.', via: [['904'], ['903']] },
+    { lift: '903', station: 'North Station', where: 'Lobby', since: iso(-120), way: 'Use Elevator 907.', via: [['907']] },
+    { lift: '701', station: 'Wonderland', where: 'Garage', since: iso(-120), way: 'Use Elevators 905, 702 or 703.', via: [['905', '702', '703']] },
+  ],
+})
 const london = city({
   id: 'london', name: 'London', country: 'United Kingdom', tz: 'Europe/London', recorded: 12,
   outages: [{ lift: '3', station: 'Camden Road', seen: iso(-45) }, { lift: '4', station: 'Canada Water', about: 'Spring 2027', planned: true, seen: iso(-600) }],
@@ -46,6 +61,7 @@ test('every city: counts, what riders are told, and the Boston test', async ({ p
   await expect(page.getByRole('link', { name: /^London/ })).toContainText('1 with only a season or a year, 1 with nothing.')
   await expect(page.getByRole('link', { name: /^New York/ })).toContainText('Every one has a return time. In our test that time was typically 4 hours off.')
   await expect(page.getByRole('region', { name: /We tested Boston/ })).toContainText('its lifts went out 2,230 times')
+  await expect(page.getByRole('region', { name: 'The way round can be broken too' })).toContainText('124 times, that lift was on the broken list as well. That is about once every three days.')
   await expect(page.getByRole('region', { name: 'How the next city gets odds' })).toContainText('12 of 50')
   await page.getByRole('link', { name: /^Boston/ }).click()
   await expect(page).toHaveURL('/cities/boston')
@@ -75,6 +91,52 @@ test('a return day that has passed is named, and local words carry their languag
   await page.goto('/cities/vienna')
   await expect(page.getByText('That has passed, and it is still listed as out.')).toBeVisible()
   await expect(page.getByText('Ausgang Strachegasse')).toHaveAttribute('lang', 'de')
+})
+
+test('the way round is checked against the broken list', async ({ page }) => {
+  await page.route('**/data/cities.json', (r) => r.fulfill({ json: { ...file, cities: [withWay] } }))
+  await page.goto('/cities/boston')
+  const at = (station: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: station }) })
+  await expect(at('Haymarket').locator('.warn')).toHaveText('Do not count on the way round. It needs lift 903, and that is out too.')
+  await at('Haymarket').getByText("The operator's step-free way round").click()
+  await expect(at('Haymarket').getByText('To board: Use Elevator 903.')).toBeVisible()
+  await expect(at('North Station')).toContainText('We checked: lift 907, which it needs, is not on the broken list.')
+  await expect(at('Wonderland')).toContainText('Lift 905 is out too. Use lifts 702 or 703.')
+})
+
+test('odds saved before the ending are marked in the open', async ({ page }) => {
+  await page.route('**/data/cities.json', (r) => r.fulfill({ json: { ...file, cities: [withWay] } }))
+  await page.goto('/cities/boston')
+  const score = page.getByRole('region', { name: /We mark them live/ })
+  await expect(score.getByRole('row', { name: '1 day' })).toHaveText(/1 day91%92%/)
+  await expect(score).toContainText('12 outages marked, 3 waiting')
+  await expect(score).toContainText('12 outages are too few to judge yet')
+  await expect(score).toContainText('Alewife: we gave 90% for back within 1 day. It was back after 2.2 h.')
+  await expect(score).toContainText('Maverick: we gave 88% for back within 1 day. It was still out a day later.')
+  await expect(page.getByRole('region', { name: 'Plan around these lifts' })).toContainText('South Station, lift 901')
+})
+
+test('the staff card speaks the language of the city, with English below', async ({ page }) => {
+  await page.goto('/cities/vienna')
+  const open = page.getByRole('button', { name: 'Card for station staff at Simmering' })
+  await open.click()
+  const card = page.getByRole('dialog')
+  await expect(card.getByText('Ich kann keine Treppen steigen.')).toBeVisible()
+  await expect(card.locator('[lang=de]')).toContainText('Ausgang Strachegasse')
+  await expect(card).toContainText('In English: I cannot use the stairs.')
+  await card.getByRole('button', { name: 'Close' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(open).toBeFocused()
+})
+
+test('a chance stays on one line and inside its box on every phone', async ({ page }) => {
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/cities/boston')
+    await expect(page.locator('.hours div')).toHaveCount(4)
+    const bad = await page.locator('.hours dt, .hours dd').evaluateAll((all) => all.filter((x) => x.scrollWidth > x.clientWidth || x.getClientRects().length !== 1 || x.clientHeight > 50).map((x) => x.textContent))
+    expect(bad, `${width} px`).toEqual([])
+  }
 })
 
 const oldFile = { ...file, checked_at: iso(-200), cities: [{ ...boston, checked_at: iso(-200) }] }
