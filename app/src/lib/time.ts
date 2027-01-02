@@ -27,7 +27,7 @@ export function nyWhen(d: Date, now: Date): string {
 
 export function ago(from: Date, now: Date): string {
   const s = Math.max(0, Math.round((now.getTime() - from.getTime()) / 1000))
-  if (s < 60) return `${s} seconds ago`
+  if (s < 60) return `${s} second${s === 1 ? '' : 's'} ago`
   const m = Math.round(s / 60)
   if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`
   const h = Math.round(m / 60)
