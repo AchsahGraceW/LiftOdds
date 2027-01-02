@@ -13,6 +13,7 @@ import { duration, nyDateTime, nyWhen } from './lib/time'
 import { type Look, RELY_AT, buildPlan, buildVerdict, look } from './lib/verdict'
 import { type Trip, EMPTY_TRIP, parseTrip, tripPath } from './lib/trip'
 import { Broken } from './Broken'
+import { CitiesScreen, CityScreen } from './Cities'
 import { ForecastScreen } from './Forecast'
 import { Icon, type IconName, LiftScene } from './Icons'
 import { LiftHistory, Scorecard } from './Scorecard'
@@ -37,7 +38,7 @@ const POSITIONS: { id: string; label: string; icon: IconName }[] = [
   { id: 'platform', label: 'Platform', icon: 'platform' },
 ]
 
-type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip } | { name: 'station'; id: string; line: string | null } | { name: 'stations' } | { name: 'forecast' }
+type View = { name: 'home' } | { name: 'lift'; liftId: string } | { name: 'replay'; id: string | null } | { name: 'about' } | { name: 'scorecard' } | { name: 'trip'; trip: Trip } | { name: 'station'; id: string; line: string | null } | { name: 'stations' } | { name: 'forecast' } | { name: 'cities' } | { name: 'city'; id: string }
 
 function readPath(): View {
   const [kind, id, flag, more] = decodeURI(location.pathname).slice(1).split('/')
@@ -47,6 +48,7 @@ function readPath(): View {
   if (kind === 'station' && id) return { name: 'station', id, line: flag || null }
   if (kind === 'stations') return { name: 'stations' }
   if (kind === 'forecast') return { name: 'forecast' }
+  if (kind === 'cities') return id ? { name: 'city', id } : { name: 'cities' }
   if (kind === 'about') return { name: 'about' }
   if (kind === 'scorecard') return { name: 'scorecard' }
   return { name: 'home' }
@@ -116,14 +118,19 @@ export default function App() {
         <nav className="toplinks">
           <a href="/forecast">Forecast</a>
           <a href="/stations">Stations</a>
+          <a href="/cities">Cities</a>
           <a href="/scorecard">Scorecard</a>
-          <a href="/about">How it works</a>
+          <a href="/about">About</a>
         </nav>
       </header>
-      <main id="main" tabIndex={-1} className={view.name === 'home' || view.name === 'forecast' ? 'page wide' : 'page'}>
+      <main id="main" tabIndex={-1} className={view.name === 'home' || view.name === 'forecast' || view.name === 'cities' ? 'page wide' : 'page'}>
         <Broken key={view.name}>
         {!stations ? (
           <p role="status">Loading lifts…</p>
+        ) : view.name === 'cities' ? (
+          <CitiesScreen live={live} lifts={stations.lifts.length} now={now} />
+        ) : view.name === 'city' ? (
+          <CityScreen key={view.id} id={view.id} now={now} />
         ) : view.name === 'about' ? (
           <About odds={odds} />
         ) : view.name === 'scorecard' ? (
@@ -278,7 +285,7 @@ function Home(props: {
         </p>
       )}
       {query && tiles}
-      <Showcase />
+      <Showcase live={live} lifts={stations.lifts.length} now={now} />
     </>
   )
 }
@@ -767,6 +774,7 @@ function About({ odds }: { odds: OddsFile | null }) {
         <li><strong>If you check a trip,</strong> we look at every lift at your stations, there and back, including planned work that has not started. The worst one decides the answer. We do not plan your route.</li>
         <li><strong>If you open the forecast,</strong> we ask the same question for every broken lift in the city, half hour by half hour, and add booked work. It cannot see a breakdown that has not happened.</li>
         <li><strong>If you look up a station,</strong> we show its lifts' breakdowns from the MTA's monthly figures, per lift, and the closest other stations with lifts. Where no figures are published, we say so.</li>
+        <li><strong>If you look at another city,</strong> there is usually no promised time to compare, so we use the time of day the lift broke and how long it has been out. Boston has its own tested odds. <a href="/cities">See the cities</a>.</li>
       </ul>
       <p>
         Our own recording began in December 2026. Until it holds 50 outages like yours, we use 3,333 outages that Jeremia Kimelman

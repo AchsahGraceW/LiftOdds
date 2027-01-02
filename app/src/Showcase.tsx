@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icons'
-import { type ImpactFile, loadImpact } from './lib/data'
+import { Beyond } from './Cities'
+import { type ImpactFile, type LiveFile, loadImpact } from './lib/data'
 import { DAY } from './lib/day'
 import { go } from './lib/nav'
 import { startOf } from './lib/model'
@@ -15,7 +16,7 @@ const SHOTS = [
 
 const month = (ym: string) => new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ym}-15`))
 
-export function Showcase() {
+export function Showcase({ live, lifts, now }: { live: LiveFile | null; lifts: number; now: Date }) {
   const [impact, setImpact] = useState<ImpactFile | null>(null)
   useEffect(() => {
     loadImpact().then(setImpact, () => setImpact(null))
@@ -24,6 +25,7 @@ export function Showcase() {
   return (
     <>
       <RealDay />
+      <Beyond live={live} lifts={lifts} now={now} />
 
       <section className="band" aria-labelledby="inside">
         <h2 id="inside">What you get</h2>
